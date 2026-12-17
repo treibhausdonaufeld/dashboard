@@ -27,7 +27,9 @@ sw.addEventListener('activate', (event) => {
 	event.waitUntil(
 		caches
 			.keys()
-			.then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
+			.then((keys) =>
+				Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key)))
+			)
 			.then(() => sw.clients.claim())
 	);
 });
@@ -48,6 +50,8 @@ sw.addEventListener('fetch', (event) => {
 	}
 	if (request.mode === 'navigate') {
 		// Network only; fall back to the static offline page without caching the response.
-		event.respondWith(fetch(request).catch(async () => (await caches.match('/offline')) ?? Response.error()));
+		event.respondWith(
+			fetch(request).catch(async () => (await caches.match('/offline')) ?? Response.error())
+		);
 	}
 });

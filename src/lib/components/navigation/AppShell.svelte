@@ -119,6 +119,7 @@
 			</button>
 			<Sidebar
 				{tools}
+				idPrefix="drawer"
 				onCustomize={() => {
 					drawer?.close();
 					toolsDialog?.open();
@@ -241,7 +242,11 @@
 		background: linear-gradient(to right, var(--sidebar-bg) var(--sidebar-width), transparent 0);
 	}
 	.shell.collapsed {
-		background: linear-gradient(to right, var(--sidebar-bg) var(--sidebar-collapsed-width), transparent 0);
+		background: linear-gradient(
+			to right,
+			var(--sidebar-bg) var(--sidebar-collapsed-width),
+			transparent 0
+		);
 		grid-template-columns: var(--sidebar-collapsed-width) 1fr;
 	}
 	.desktop-sidebar {

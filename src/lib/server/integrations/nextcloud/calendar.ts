@@ -18,7 +18,10 @@ export interface Occurrence {
 	description: string | null;
 }
 
-const MAX_ITERATIONS = 5000;
+/** Cheap iterations (before the range) are bounded separately from expanded occurrences. */
+const MAX_ITERATIONS = 200_000;
+const MAX_EXPANDED = 2000;
+const DAY_MS = 86_400_000;
 
 function toUtcMs(time: ICAL.Time, userTz: string): number {
 	if (time.isDate) return zonedToUtc(time.year, time.month, time.day, 0, 0, 0, userTz);
@@ -128,9 +131,18 @@ export function expandIcs(
 			continue;
 		}
 		const iterator = event.iterator();
+		const spanMs = Math.max(
+			0,
+			event.endDate ? toUtcMs(event.endDate, userTz) - toUtcMs(event.startDate, userTz) : 0
+		);
 		let next: ICAL.Time | null;
 		let guard = 0;
-		while ((next = iterator.next()) && guard++ < MAX_ITERATIONS) {
+		let expanded = 0;
+		while ((next = iterator.next()) && guard++ < MAX_ITERATIONS && expanded < MAX_EXPANDED) {
+			// Skip occurrences that end well before the range without expanding them
+			// (a day of slack covers exceptions moved by a few hours).
+			if (toUtcMs(next, userTz) + spanMs + DAY_MS < rangeStartMs) continue;
+			expanded++;
 			const details = event.getOccurrenceDetails(next);
 			const instance = details.item;
 			if (cancelled(instance.component)) continue;

@@ -1,0 +1,45 @@
+# Example service for the iac repository (copy, do not include directly).
+# Caddy (caddy-docker-proxy) terminates TLS; the dashboard does its own OIDC,
+# so no oauth2-proxy / forward_auth snippet is used here.
+services:
+  dashboard:
+    image: ghcr.io/treibhausdonaufeld/dashboard:${DASHBOARD_VERSION:-latest}
+    restart: unless-stopped
+    environment:
+      PUBLIC_ORIGIN: https://dashboard.treibhausdonaufeld.at
+      OIDC_ISSUER: https://auth.treibhausdonaufeld.at/application/o/dashboard/
+      OIDC_CLIENT_ID: ${DASHBOARD_OIDC_CLIENT_ID}
+      OIDC_CLIENT_SECRET: ${DASHBOARD_OIDC_CLIENT_SECRET}
+      SESSION_ENCRYPTION_KEY: ${DASHBOARD_SESSION_ENCRYPTION_KEY}
+      TOKEN_EXCHANGE_MODE: ${DASHBOARD_TOKEN_EXCHANGE_MODE:-rfc8693}
+      NEXTCLOUD_INTERNAL_URL: http://nextcloud
+      NEXTCLOUD_TOKEN_TARGET: ${NEXTCLOUD_OIDC_CLIENT_ID}
+      MELDESYSTEM_INTERNAL_URL: http://meldesystem:8080
+      MELDESYSTEM_TOKEN_TARGET: ${MELDESYSTEM_OIDC_CLIENT_ID}
+      BOT_INTERNAL_URL: http://nextcloud-bot:8000
+      BOT_API_TOKEN: ${NEXTCLOUD_BOT_DASHBOARD_API_TOKEN}
+      EMBED_ALLOWED_ANCESTORS: https://wir.treibhausdonaufeld.at
+      METRICS_TOKEN: ${DASHBOARD_METRICS_TOKEN:-}
+    volumes:
+      - /mnt/thd-data/dashboard:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    networks:
+      - caddy
+      - internal
+    labels:
+      caddy: dashboard.treibhausdonaufeld.at
+      caddy.reverse_proxy: '{{upstreams 3000}}'
+      caddy.encode: zstd gzip
+      caddy.header.Strict-Transport-Security: max-age=31536000; includeSubDomains
+
+networks:
+  caddy:
+    external: true
+  internal:
+    external: true

@@ -15,12 +15,14 @@
 		tools,
 		collapsed = false,
 		onCustomize,
-		onNavigate
+		onNavigate,
+		idPrefix = 'nav'
 	}: {
 		tools: Tool[];
 		collapsed?: boolean;
 		onCustomize: () => void;
 		onNavigate?: () => void;
+		idPrefix?: string;
 	} = $props();
 
 	const LABELS: Record<string, string> = {
@@ -70,8 +72,10 @@
 
 	<div class="sections">
 		{#each sections as section (section.category)}
-			<section aria-labelledby="nav-{section.category}">
-				<h2 id="nav-{section.category}" class:sr-only={collapsed}>{LABELS[section.category]}</h2>
+			<section aria-labelledby="{idPrefix}-{section.category}">
+				<h2 id="{idPrefix}-{section.category}" class:sr-only={collapsed}>
+					{LABELS[section.category]}
+				</h2>
 				<ul>
 					{#each section.items as tool (tool.slug)}
 						<li>

@@ -5,7 +5,8 @@
  */
 import { getConfig } from '../config';
 import type { Db } from '../db/client';
-import { getCredentials, saveCredentials } from '../db/repositories/sessions';
+import { deleteSession, getCredentials, saveCredentials } from '../db/repositories/sessions';
+import { log } from '../log';
 import { getEncrypter } from './crypto';
 import { exchangeToken, refresh, type ExchangedToken, type TokenSet } from './oidc';
 
@@ -70,7 +71,14 @@ export async function getAccessToken(
 				storeTokenSet(db, sessionId, tokens, refreshToken);
 				return tokens.accessToken;
 			})
-			.catch(() => {
+			.catch((error: unknown) => {
+				// The IdP revoked the grant (user deactivated, consent removed, session
+				// ended): end the dashboard session as well so the user must log in again.
+				if ((error as { error?: string })?.error === 'invalid_grant') {
+					deleteSession(db, sessionId);
+					forgetSessionTokens(sessionId);
+					log.info('session.revoked_by_idp', { sessionId: sessionId.slice(0, 8) });
+				}
 				throw new CredentialError('REFRESH_FAILED');
 			})
 			.finally(() => refreshing.delete(sessionId));

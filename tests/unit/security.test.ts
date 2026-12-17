@@ -17,7 +17,10 @@ describe('crypto', () => {
 		expect(enc.decrypt(sealed, 'refresh')).toBe('refresh-token-value');
 		expect(() => enc.decrypt(sealed, 'access')).toThrow();
 		const parts = sealed.split('.');
-		parts[3] = Buffer.from('x' + Buffer.from(parts[3]!, 'base64url').toString('latin1'), 'latin1').toString('base64url');
+		parts[3] = Buffer.from(
+			'x' + Buffer.from(parts[3]!, 'base64url').toString('latin1'),
+			'latin1'
+		).toString('base64url');
 		expect(() => enc.decrypt(parts.join('.'), 'refresh')).toThrow();
 	});
 
@@ -62,27 +65,46 @@ describe('safeReturnTo', () => {
 describe('checkMutation', () => {
 	const origin = 'https://dashboard.example.test';
 	const req = (headers: Record<string, string>, method = 'POST') =>
-		new Request(`${origin}/api/v1/x`, { method, headers, body: method === 'DELETE' ? undefined : '{}' });
-	const good = { origin, 'content-type': 'application/json', 'x-csrf-token': 'tok', 'sec-fetch-site': 'same-origin' };
+		new Request(`${origin}/api/v1/x`, {
+			method,
+			headers,
+			body: method === 'DELETE' ? undefined : '{}'
+		});
+	const good = {
+		origin,
+		'content-type': 'application/json',
+		'x-csrf-token': 'tok',
+		'sec-fetch-site': 'same-origin'
+	};
 
 	it('accepts a well-formed same-origin JSON mutation', () => {
 		expect(checkMutation(req(good), origin, 'tok')).toBeNull();
 	});
 	it('rejects a foreign or missing origin', () => {
-		expect(checkMutation(req({ ...good, origin: 'https://evil.test' }), origin, 'tok')).toBe('bad_origin');
+		expect(checkMutation(req({ ...good, origin: 'https://evil.test' }), origin, 'tok')).toBe(
+			'bad_origin'
+		);
 		const { origin: _o, ...noOrigin } = good;
 		expect(checkMutation(req(noOrigin), origin, 'tok')).toBe('bad_origin');
 	});
 	it('rejects cross-site fetch metadata', () => {
-		expect(checkMutation(req({ ...good, 'sec-fetch-site': 'cross-site' }), origin, 'tok')).toBe('bad_fetch_site');
-	});
-	it('rejects form content types', () => {
-		expect(checkMutation(req({ ...good, 'content-type': 'application/x-www-form-urlencoded' }), origin, 'tok')).toBe(
-			'bad_content_type'
+		expect(checkMutation(req({ ...good, 'sec-fetch-site': 'cross-site' }), origin, 'tok')).toBe(
+			'bad_fetch_site'
 		);
 	});
+	it('rejects form content types', () => {
+		expect(
+			checkMutation(
+				req({ ...good, 'content-type': 'application/x-www-form-urlencoded' }),
+				origin,
+				'tok'
+			)
+		).toBe('bad_content_type');
+	});
 	it('rejects missing or wrong CSRF tokens', () => {
-		expect(checkMutation(req({ ...good, 'x-csrf-token': 'nope' }), origin, 'tok')).toBe('bad_csrf_token');
+		expect(checkMutation(req({ ...good, 'x-csrf-token': 'nope' }), origin, 'tok')).toBe(
+			'bad_csrf_token'
+		);
 		expect(checkMutation(req(good), origin, null)).toBe('bad_csrf_token');
 	});
 });
@@ -120,9 +142,17 @@ describe('config', () => {
 
 describe('log redaction', () => {
 	it('never emits token-like fields', () => {
-		const out = JSON.stringify(redact({ access_token: 'x', nested: { refreshToken: 'y', cookie: 'z', subject: 'mail' }, ok: 1 }));
+		const out = JSON.stringify(
+			redact({
+				access_token: 'x',
+				nested: { refreshToken: 'y', cookie: 'z', subject: 'mail' },
+				ok: 1
+			})
+		);
 		expect(out).not.toMatch(/"x"|"y"|"z"|"mail"/);
 		expect(out).toContain('"ok":1');
-		expect(JSON.stringify(redact({ errorCode: 'UPSTREAM_TIMEOUT', code: 'abc' }))).toBe('{"errorCode":"UPSTREAM_TIMEOUT","code":"[redacted]"}');
+		expect(JSON.stringify(redact({ errorCode: 'UPSTREAM_TIMEOUT', code: 'abc' }))).toBe(
+			'{"errorCode":"UPSTREAM_TIMEOUT","code":"[redacted]"}'
+		);
 	});
 });

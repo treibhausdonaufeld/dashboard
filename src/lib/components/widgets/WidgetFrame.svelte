@@ -182,8 +182,9 @@
 
 	<div class="content">
 		{#if loading && !response}
-			<div class="skeleton" aria-label="Lädt">
-				{#each [0, 1, 2] as i (i)}<span></span>{/each}
+			<div class="skeleton" role="status">
+				<span class="sr-only">Lädt…</span>
+				{#each [0, 1, 2] as i (i)}<span class="bar" aria-hidden="true"></span>{/each}
 			</div>
 		{:else if status === 'unsupported'}
 			<div class="state">
@@ -367,7 +368,7 @@
 		gap: 12px;
 		padding: 12px 0;
 	}
-	.skeleton span {
+	.skeleton .bar {
 		display: block;
 		height: 40px;
 		border-radius: var(--radius-sm);

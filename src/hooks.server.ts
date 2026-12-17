@@ -151,12 +151,16 @@ export const handle: Handle = async ({ event, resolve }) => {
 	return response;
 };
 
-export const handleError: HandleServerError = ({ error, event }) => {
+export const handleError: HandleServerError = (input) => {
+	const requestId = input.event.locals.requestId;
+	// App errors (error(...)), framework errors (404s) and validation errors are expected.
+	if (input.kind !== 'unknown') return { code: input.kind.toUpperCase(), requestId };
+	const error = input.error as Error | undefined;
 	log.error('unhandled', {
-		requestId: event.locals.requestId,
-		route: event.route.id,
-		error: (error as Error)?.message,
-		stack: (error as Error)?.stack?.split('\n').slice(0, 5).join(' | ')
+		requestId,
+		route: input.event.route.id,
+		error: error?.message,
+		stack: error?.stack?.split('\n').slice(0, 5).join(' | ')
 	});
-	return { message: 'Interner Fehler', code: 'INTERNAL', requestId: event.locals.requestId };
+	return { message: 'Interner Fehler', code: 'INTERNAL', requestId };
 };

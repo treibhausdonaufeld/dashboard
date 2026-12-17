@@ -26,7 +26,13 @@ export function testConfig(env: Record<string, string> = {}) {
 }
 
 export function makeUser(db: Db, subject: string) {
-	const { user } = upsertUser(db, { issuer: 'https://auth.test', subject, username: subject, displayName: subject, email: null });
+	const { user } = upsertUser(db, {
+		issuer: 'https://auth.test',
+		subject,
+		username: subject,
+		displayName: subject,
+		email: null
+	});
 	const dashboardId = initializeUser(db, user.id);
 	return { user, dashboardId };
 }

@@ -1,0 +1,14 @@
+node_modules
+.svelte-kit
+build
+data
+test-results
+playwright-report
+coverage
+.git
+.github
+.env
+.env.*
+!.env.example
+*.db
+*.db-*
