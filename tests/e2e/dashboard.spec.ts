@@ -123,3 +123,13 @@ test('dashboard has no serious accessibility violations', async ({ page }) => {
 		serious.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)
 	).toEqual([]);
 });
+
+test('locale and timezone can be changed from the user menu', async ({ page }) => {
+	await login(page);
+	await page.getByLabel(/Benutzermenü/).click();
+	await page.getByLabel('Zeitzone').selectOption('UTC');
+	await expect(page.getByText('Regionale Einstellungen gespeichert')).toBeAttached();
+	await page.reload();
+	await page.getByLabel(/Benutzermenü/).click();
+	await expect(page.getByLabel('Zeitzone')).toHaveValue('UTC');
+});

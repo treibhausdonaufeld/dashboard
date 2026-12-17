@@ -1,8 +1,10 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { onMount } from 'svelte';
+	import { invalidateAll } from '$app/navigation';
 	import { api } from '#lib/client/api.ts';
 	import { announce, ui } from '#lib/client/ui.svelte.ts';
+	import { applyUpdate, swState } from '#lib/client/sw.svelte.ts';
 	import Icon from '#lib/components/ui/Icon.svelte';
 	import Sidebar from './Sidebar.svelte';
 	import ToolsDialog from './ToolsDialog.svelte';
@@ -10,7 +12,7 @@
 	type Theme = 'system' | 'light' | 'dark';
 	interface Data {
 		user: { displayName: string; username: string | null };
-		preferences: { theme: Theme; sidebarCollapsed: boolean };
+		preferences: { theme: Theme; sidebarCollapsed: boolean; locale: string; timezone: string };
 		tools: {
 			slug: string;
 			name: string;
@@ -47,6 +49,7 @@
 		window.addEventListener('beforeinstallprompt', onPrompt);
 		isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
 		standalone = window.matchMedia('(display-mode: standalone)').matches;
+		browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
 		return () => window.removeEventListener('beforeinstallprompt', onPrompt);
 	});
 
@@ -77,6 +80,31 @@
 	function cycleTheme() {
 		const index = THEMES.findIndex((t) => t.value === theme);
 		void setTheme(THEMES[(index + 1) % THEMES.length]!.value);
+	}
+
+	let browserTz = $state('');
+	const LOCALES = [
+		{ value: 'de-AT', label: 'Deutsch (Österreich)' },
+		{ value: 'de-DE', label: 'Deutsch (Deutschland)' },
+		{ value: 'en-GB', label: 'English' }
+	];
+	const timezones = $derived(
+		[
+			...new Set([
+				'Europe/Vienna',
+				'Europe/Berlin',
+				'Europe/Zurich',
+				'UTC',
+				data.preferences.timezone,
+				browserTz
+			])
+		].filter(Boolean)
+	);
+	async function setRegion(patch: { locale?: string; timezone?: string }) {
+		await api('/api/v1/me/preferences', { method: 'PATCH', body: patch }).catch(() => undefined);
+		await invalidateAll();
+		ui.refreshTick++;
+		announce('Regionale Einstellungen gespeichert');
 	}
 
 	async function install() {
@@ -207,6 +235,26 @@
 								installieren.
 							</p>
 						{/if}
+						<div class="region">
+							<label>
+								<span>Sprache und Datumsformat</span>
+								<select
+									value={data.preferences.locale}
+									onchange={(e) => setRegion({ locale: e.currentTarget.value })}
+								>
+									{#each LOCALES as l (l.value)}<option value={l.value}>{l.label}</option>{/each}
+								</select>
+							</label>
+							<label>
+								<span>Zeitzone</span>
+								<select
+									value={data.preferences.timezone}
+									onchange={(e) => setRegion({ timezone: e.currentTarget.value })}
+								>
+									{#each timezones as tz (tz)}<option value={tz}>{tz}</option>{/each}
+								</select>
+							</label>
+						</div>
 						<a
 							class="btn btn-ghost"
 							href="https://auth.treibhausdonaufeld.at/if/user/"
@@ -223,6 +271,13 @@
 				</details>
 			</div>
 		</header>
+
+		{#if swState.updateReady && !ui.editing && !ui.busy}
+			<div class="update" role="status">
+				<span>Eine neue Version des Dashboards ist verfügbar.</span>
+				<button type="button" class="btn" onclick={applyUpdate}>Neu laden</button>
+			</div>
+		{/if}
 
 		<main id="main" tabindex="-1">
 			{@render children()}
@@ -305,6 +360,16 @@
 	.menu-btn {
 		display: none;
 	}
+	.update {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 12px;
+		flex-wrap: wrap;
+		padding: 8px 16px;
+		background: var(--surface-2);
+		font-size: var(--text-sm);
+	}
 	main {
 		flex: 1;
 		padding: 20px;
@@ -360,6 +425,32 @@
 	}
 	.who {
 		margin: 0 0 8px;
+	}
+	.region {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		padding: 8px 0;
+		margin-bottom: 4px;
+		border-top: 1px solid var(--line);
+		border-bottom: 1px solid var(--line);
+	}
+	.region label {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		font-size: var(--text-xs);
+		font-weight: 600;
+	}
+	.region select {
+		min-height: 40px;
+		padding: 6px 8px;
+		border: 1px solid var(--line-strong);
+		border-radius: var(--radius-sm);
+		background: var(--surface);
+		color: var(--ink);
+		font: inherit;
+		font-weight: 400;
 	}
 	.hint {
 		font-size: var(--text-xs);

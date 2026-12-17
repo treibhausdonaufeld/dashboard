@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { api, ApiError } from '#lib/client/api.ts';
 	import { formatFull, relative, type Fmt } from '#lib/client/format.ts';
-	import { ui } from '#lib/client/ui.svelte.ts';
+	import { announce, ui } from '#lib/client/ui.svelte.ts';
 	import Icon from '#lib/components/ui/Icon.svelte';
 	import {
 		WIDGETS,
@@ -29,6 +29,8 @@
 	let refreshing = $state(false);
 	let requestError = $state<string | null>(null);
 	let lastLoaded = 0;
+	let announcedFailure = false;
+	let loadingFirst = true;
 	let controller: AbortController | null = null;
 	let now = $state(Date.now());
 
@@ -57,12 +59,19 @@
 			);
 			requestError = null;
 			lastLoaded = Date.now();
+			// Announce failures (once per transition) so screen-reader users notice them.
+			const failed = response.status !== 'ready' && response.status !== 'empty';
+			if (failed && !announcedFailure && !loadingFirst)
+				announce(`${widget.title}: ${response.error?.message ?? 'Fehler'}`);
+			if (response.stale && !announcedFailure) announce(`${widget.title}: zeigt ältere Daten`);
+			announcedFailure = failed || response.stale;
 		} catch (error) {
 			if ((error as Error).name === 'AbortError') return;
 			requestError = error instanceof ApiError ? error.message : 'Keine Verbindung zum Dashboard.';
 		} finally {
 			loading = false;
 			refreshing = false;
+			loadingFirst = false;
 		}
 	}
 
