@@ -1,0 +1,6 @@
+pnpm-lock.yaml
+build
+.svelte-kit
+drizzle
+static/fonts
+PLAN.md

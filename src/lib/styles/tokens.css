@@ -1,0 +1,116 @@
+/*
+ * Treibhaus Dashboard tokens. Typography, paper/ink neutrals, radii and the
+ * logo greens come from the website (website/src/styles/tokens.css); the
+ * lagoon/eucalyptus/apricot palette is dashboard-specific (PLAN.md §7.2).
+ * Components reference only these semantic variables.
+ * Contrast of every text/background pair is checked by tests/unit/contrast.test.ts.
+ */
+:root {
+	--font-sans: 'Kumbh Sans Variable', 'Kumbh Sans', system-ui, sans-serif;
+	--text-xs: 0.8125rem;
+	--text-sm: 0.9375rem;
+	--text-body: 1rem;
+	--text-lg: 1.1875rem;
+	--text-xl: 1.5rem;
+	--radius: 12px;
+	--radius-sm: 8px;
+	--sidebar-width: 264px;
+	--sidebar-collapsed-width: 72px;
+	--topbar-height: 60px;
+	--focus-ring: 0 0 0 3px var(--bg), 0 0 0 5px var(--focus);
+	--shadow: 0 1px 2px rgb(30 28 25 / 0.06), 0 2px 8px rgb(30 28 25 / 0.05);
+	--shadow-raised: 0 4px 16px rgb(30 28 25 / 0.12);
+
+	--bg: #faf8f3;
+	--surface: #ffffff;
+	--surface-2: #e4f0ec;
+	--surface-hover: #f1f6f3;
+	--line: #e2ddd1;
+	--line-strong: #c9c0ae;
+	--ink: #1e1c19;
+	--muted: #5f5a50;
+	--primary: #245f63;
+	--primary-hover: #1b4a4d;
+	--on-primary: #ffffff;
+	--accent: #d98b5f;
+	--accent-ink: #8a4a26;
+	--accent-soft: #fbeee5;
+	--brand: #5d7a10;
+	--link: #245f63;
+	--focus: #245f63;
+	--sidebar-bg: #173f42;
+	--sidebar-ink: #e9f3f1;
+	--sidebar-muted: #a9c7c4;
+	--sidebar-active: #245f63;
+	--sidebar-hover: #1e4c50;
+	--err: #a3261b;
+	--err-bg: #fcedea;
+	--ok-bg: #e8efd6;
+	--ok-ink: #3d5208;
+	--skeleton: #ece7dc;
+	color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+	--bg: #111614;
+	--surface: #1a211e;
+	--surface-2: #1d3a3c;
+	--surface-hover: #222b28;
+	--line: #2d3632;
+	--line-strong: #46524d;
+	--ink: #f1eee6;
+	--muted: #b6bdb8;
+	--primary: #7fd1cf;
+	--primary-hover: #a3e1df;
+	--on-primary: #0f2223;
+	--accent: #e8b08f;
+	--accent-ink: #f0c4a8;
+	--accent-soft: #3a2a20;
+	--brand: #b9d27a;
+	--link: #8fd9d6;
+	--focus: #7fd1cf;
+	--sidebar-bg: #0d1f20;
+	--sidebar-ink: #e9f3f1;
+	--sidebar-muted: #9bb7b4;
+	--sidebar-active: #1d3a3c;
+	--sidebar-hover: #16302f;
+	--err: #f07a6a;
+	--err-bg: #3a1a15;
+	--ok-bg: #26301a;
+	--ok-ink: #c9df98;
+	--skeleton: #252d29;
+	color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme='light']) {
+		--bg: #111614;
+		--surface: #1a211e;
+		--surface-2: #1d3a3c;
+		--surface-hover: #222b28;
+		--line: #2d3632;
+		--line-strong: #46524d;
+		--ink: #f1eee6;
+		--muted: #b6bdb8;
+		--primary: #7fd1cf;
+		--primary-hover: #a3e1df;
+		--on-primary: #0f2223;
+		--accent: #e8b08f;
+		--accent-ink: #f0c4a8;
+		--accent-soft: #3a2a20;
+		--brand: #b9d27a;
+		--link: #8fd9d6;
+		--focus: #7fd1cf;
+		--sidebar-bg: #0d1f20;
+		--sidebar-ink: #e9f3f1;
+		--sidebar-muted: #9bb7b4;
+		--sidebar-active: #1d3a3c;
+		--sidebar-hover: #16302f;
+		--err: #f07a6a;
+		--err-bg: #3a1a15;
+		--ok-bg: #26301a;
+		--ok-ink: #c9df98;
+		--skeleton: #252d29;
+		color-scheme: dark;
+	}
+}
