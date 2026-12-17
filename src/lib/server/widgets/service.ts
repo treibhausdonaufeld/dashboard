@@ -329,10 +329,13 @@ async function pollsData(
 ): Promise<Payload> {
 	const { nextcloud } = getConfig();
 	return withToken(nextcloudToken(ctx), async (token) => {
-		const raw = await ocsGet(
-			{ baseUrl: nextcloud.internalUrl, token },
-			'/ocs/v2.php/apps/polls/api/v1.0/polls'
-		);
+		const ocs = { baseUrl: nextcloud.internalUrl, token };
+		// Newer Polls versions serve the API via OCS; older ones only under index.php.
+		const raw = await ocsGet(ocs, '/ocs/v2.php/apps/polls/api/v1.0/polls').catch((error) => {
+			if (error instanceof WidgetError && error.code === 'UPSTREAM_UNSUPPORTED')
+				return ocsGet(ocs, '/index.php/apps/polls/api/v1.0/polls');
+			throw error;
+		});
 		const items = unansweredPolls(
 			normalizePolls(raw, ctx.now ?? Date.now()),
 			s.sort,

@@ -9,7 +9,11 @@ import { WidgetError } from '../../widgets/errors';
 
 const parser = new XMLParser({
 	removeNSPrefix: true,
-	ignoreAttributes: true,
+	// Attributes are needed for <cal:comp name="VEVENT"/>.
+	ignoreAttributes: false,
+	attributeNamePrefix: '@_',
+	// Sabre encodes CR in calendar/address data as &#13;.
+	htmlEntities: true,
 	isArray: (name) => name === 'response' || name === 'propstat' || name === 'comp',
 	parseTagValue: false,
 	trimValues: true
@@ -43,7 +47,7 @@ export function parseMultistatus(xml: string): DavResponse[] {
 export function hrefOf(value: unknown): string | null {
 	if (value && typeof value === 'object' && 'href' in value) {
 		const href = (value as { href: unknown }).href;
-		return typeof href === 'string' ? href : Array.isArray(href) ? String(href[0]) : null;
+		return Array.isArray(href) ? text(href[0]) : text(href);
 	}
 	return null;
 }
@@ -51,6 +55,9 @@ export function hrefOf(value: unknown): string | null {
 export function text(value: unknown): string | null {
 	if (typeof value === 'string') return value;
 	if (typeof value === 'number') return String(value);
+	// Elements with attributes parse as { '#text': ..., '@_attr': ... }.
+	if (value && typeof value === 'object' && '#text' in value)
+		return text((value as { '#text': unknown })['#text']);
 	return null;
 }
 
@@ -126,9 +133,11 @@ export async function listCollections(
 		.filter((r) => r.href !== home && hasType(r.props.resourcetype, kind))
 		.filter((r) => {
 			if (kind !== 'calendar') return true;
-			const set = r.props['supported-calendar-component-set'] as { comp?: unknown[] } | undefined;
+			const set = r.props['supported-calendar-component-set'] as
+				{ comp?: { '@_name'?: string }[] } | undefined;
 			// Collections without the property support everything; otherwise require VEVENT.
-			return !set?.comp || JSON.stringify(set).includes('VEVENT') || set.comp.length === 0;
+			if (!set || typeof set !== 'object' || !set.comp?.length) return true;
+			return set.comp.some((c) => String(c?.['@_name'] ?? '').toUpperCase() === 'VEVENT');
 		})
 		.map((r) => {
 			const color = text(r.props['calendar-color']);
