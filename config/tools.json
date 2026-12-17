@@ -1,0 +1,169 @@
+{
+	"tools": [
+		{
+			"slug": "nextcloud",
+			"name": "Nextcloud / Wir",
+			"url": "https://wir.treibhausdonaufeld.at",
+			"category": "member",
+			"icon": "cloud",
+			"description": "Dateien, Kalender, Kontakte und Groupware",
+			"default_sort_order": 10
+		},
+		{
+			"slug": "element",
+			"name": "Chat (Element)",
+			"url": "https://matrix.treibhausdonaufeld.at",
+			"category": "member",
+			"icon": "message-circle",
+			"description": "Matrix-Chat mit Anmeldung über authentik",
+			"default_sort_order": 20
+		},
+		{
+			"slug": "fluffychat",
+			"name": "FluffyChat",
+			"url": "https://fluffy.treibhausdonaufeld.at",
+			"category": "member",
+			"icon": "message-square",
+			"description": "Alternativer Matrix-Client",
+			"default_visible": false,
+			"default_sort_order": 25
+		},
+		{
+			"slug": "immich",
+			"name": "Fotos (Immich)",
+			"url": "https://pics.treibhausdonaufeld.at",
+			"category": "member",
+			"icon": "image",
+			"default_sort_order": 30
+		},
+		{
+			"slug": "sharebubble",
+			"name": "Sharebubble",
+			"url": "https://share.treibhausdonaufeld.at",
+			"category": "member",
+			"icon": "share-2",
+			"description": "Teilen und Leihen unter Mitgliedern",
+			"default_sort_order": 40
+		},
+		{
+			"slug": "meldesystem",
+			"name": "Meldesystem",
+			"url": "https://melde.treibhausdonaufeld.at",
+			"category": "member",
+			"icon": "wrench",
+			"description": "Schäden und Anliegen an die Hausmeisterei melden",
+			"default_sort_order": 50
+		},
+		{
+			"slug": "webmail",
+			"name": "Webmail",
+			"url": "https://webmail.treibhausdonaufeld.at",
+			"category": "member",
+			"icon": "mail",
+			"default_sort_order": 60
+		},
+		{
+			"slug": "foodsoft",
+			"name": "Foodsoft",
+			"url": "https://foodsoft.treibhausdonaufeld.at",
+			"category": "member",
+			"icon": "shopping-basket",
+			"description": "Foodcoop-Bestellungen",
+			"default_sort_order": 70
+		},
+
+		{
+			"slug": "log",
+			"name": "Log / Organisation",
+			"url": "https://log.treibhausdonaufeld.at",
+			"category": "organization",
+			"icon": "network",
+			"description": "Gruppen, Protokolle und Beschlüsse",
+			"required_authentik_group": ["Mitglieder", "Vorstand", "admin"],
+			"default_sort_order": 110
+		},
+		{
+			"slug": "vikunja",
+			"name": "Hausmeisterei (Vikunja)",
+			"url": "https://haus.treibhausdonaufeld.at",
+			"category": "organization",
+			"icon": "list-checks",
+			"required_authentik_group": ["UG Hausmeisterei", "admin"],
+			"default_sort_order": 120
+		},
+		{
+			"slug": "moneyflow",
+			"name": "Moneyflow",
+			"url": "https://moneyflow.treibhausdonaufeld.at",
+			"category": "organization",
+			"icon": "wallet",
+			"required_authentik_group": ["Mitglieder", "UG Buchhaltung", "Vorstand", "admin"],
+			"default_sort_order": 130
+		},
+		{
+			"slug": "bank",
+			"name": "Bank",
+			"url": "https://bank.treibhausdonaufeld.at",
+			"category": "organization",
+			"icon": "landmark",
+			"required_authentik_group": ["Mitglieder", "UG Buchhaltung", "Vorstand"],
+			"default_sort_order": 140
+		},
+
+		{
+			"slug": "website",
+			"name": "Website",
+			"url": "https://treibhausdonaufeld.at",
+			"category": "information",
+			"icon": "globe",
+			"default_sort_order": 210
+		},
+		{
+			"slug": "bonfire",
+			"name": "Bonfire Social",
+			"url": "https://social.treibhausdonaufeld.at",
+			"category": "information",
+			"icon": "flame",
+			"default_visible": false,
+			"default_sort_order": 220
+		},
+		{
+			"slug": "element-call",
+			"name": "Element Call",
+			"url": "https://call.treibhausdonaufeld.at",
+			"category": "information",
+			"icon": "video",
+			"default_visible": false,
+			"default_sort_order": 230
+		},
+		{
+			"slug": "rocketchat-archive",
+			"name": "Rocket.Chat-Archiv",
+			"url": "https://rc-archiv.treibhausdonaufeld.at",
+			"category": "information",
+			"icon": "archive",
+			"default_visible": false,
+			"default_sort_order": 240
+		},
+
+		{
+			"slug": "listmonk",
+			"name": "Listmonk",
+			"url": "https://list.treibhausdonaufeld.at",
+			"category": "administration",
+			"icon": "send",
+			"description": "Newsletter",
+			"required_authentik_group": ["admin", "Newsletter"],
+			"default_sort_order": 310
+		},
+		{
+			"slug": "authentik",
+			"name": "Konto (authentik)",
+			"url": "https://auth.treibhausdonaufeld.at",
+			"category": "administration",
+			"icon": "user-cog",
+			"description": "Eigenes Konto, Passwort und Sitzungen",
+			"default_sort_order": 320
+		}
+	]
+}
