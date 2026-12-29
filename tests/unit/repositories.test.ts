@@ -1,14 +1,22 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
 	ConflictError,
+	ForbiddenError,
 	NotFoundError,
+	SHARED_OWNER_ID,
 	ValidationError,
 	addWidget,
 	deleteWidget,
+	editOwnerId,
+	getCurrentDashboardId,
 	getDashboardView,
+	getReadableWidget,
+	getSharedDashboardId,
 	initializeUser,
 	resetLayout,
 	saveLayout,
+	selectDashboard,
 	updateWidget
 } from '#lib/server/db/repositories/dashboards.ts';
 import {
@@ -67,6 +75,98 @@ describe('authorization by ownership', () => {
 		expect(getDashboardView(db, anna.user.id, anna.dashboardId).widgets[0]!.title).toBe(
 			annasWidget.title
 		);
+	});
+});
+
+describe('shared dashboard', () => {
+	it('is what everyone sees until they opt out, and again after opting back in', () => {
+		const db = testDb();
+		const anna = makeUser(db, 'anna');
+		const ben = makeUser(db, 'ben');
+		const shared = getCurrentDashboardId(db, anna.user.id);
+		expect(shared).not.toBe(anna.dashboardId);
+		expect(getCurrentDashboardId(db, ben.user.id)).toBe(shared);
+		expect(getDashboardView(db, ben.user.id, shared)).toMatchObject({ shared: true });
+		selectDashboard(db, anna.user.id, true);
+		expect(getCurrentDashboardId(db, anna.user.id)).toBe(anna.dashboardId);
+		expect(getDashboardView(db, anna.user.id, anna.dashboardId).shared).toBe(false);
+		expect(getCurrentDashboardId(db, ben.user.id)).toBe(shared);
+		selectDashboard(db, anna.user.id, false);
+		expect(getCurrentDashboardId(db, anna.user.id)).toBe(shared);
+	});
+
+	it('is readable by everyone but only editable by admins', () => {
+		const db = testDb();
+		const { user, dashboardId } = makeUser(db, 'anna');
+		const shared = getSharedDashboardId(db);
+		const widget = getDashboardView(db, user.id, shared).widgets[0]!;
+		const member = { id: user.id, isAdmin: false };
+		const admin = { id: user.id, isAdmin: true };
+		expect(getReadableWidget(db, user.id, widget.id)?.id).toBe(widget.id);
+		for (const target of [{ dashboardId: shared }, { widgetId: widget.id }]) {
+			expect(() => editOwnerId(db, member, target)).toThrow(ForbiddenError);
+			expect(editOwnerId(db, admin, target)).toBe(SHARED_OWNER_ID);
+		}
+		// Without going through editOwnerId there is no write access at all.
+		expect(() => updateWidget(db, user.id, widget.id, { title: 'x' })).toThrow(NotFoundError);
+		expect(editOwnerId(db, admin, { dashboardId })).toBe(user.id);
+	});
+
+	it('gives admins no access to other users’ dashboards', () => {
+		const db = testDb();
+		const admin = makeUser(db, 'admin');
+		const ben = makeUser(db, 'ben');
+		const owner = editOwnerId(
+			db,
+			{ id: admin.user.id, isAdmin: true },
+			{ dashboardId: ben.dashboardId }
+		);
+		expect(() => resetLayout(db, owner, ben.dashboardId)).toThrow(NotFoundError);
+		expect(() => getDashboardView(db, owner, ben.dashboardId)).toThrow(NotFoundError);
+	});
+
+	it('seeds an untouched personal dashboard from it and keeps edited ones', () => {
+		const db = testDb();
+		const { user, dashboardId } = makeUser(db, 'anna');
+		const shared = getSharedDashboardId(db);
+		const first = getDashboardView(db, user.id, shared).widgets[0]!;
+		updateWidget(db, SHARED_OWNER_ID, first.id, { title: 'Haustermine', settings: { count: 3 } });
+		selectDashboard(db, user.id, true);
+		const strip = (id: string) =>
+			getDashboardView(db, user.id, id).widgets.map((w) => ({ ...w, id: '' }));
+		expect(strip(dashboardId)).toEqual(strip(shared));
+
+		const own = getDashboardView(db, user.id, dashboardId).widgets[0]!;
+		updateWidget(db, user.id, own.id, { title: 'Meins' });
+		expect(getDashboardView(db, user.id, shared).widgets[0]!.title).toBe('Haustermine');
+		selectDashboard(db, user.id, false);
+		selectDashboard(db, user.id, true);
+		expect(getDashboardView(db, user.id, dashboardId).widgets[0]!.title).toBe('Meins');
+	});
+
+	it('does not store mail account choices, which exist for one user only', () => {
+		const db = testDb();
+		const { user, dashboardId } = makeUser(db, 'anna');
+		const input = {
+			type: 'nextcloud-mail' as const,
+			settings: { accounts: ['1'], mailboxes: ['1:2'], count: 4 }
+		};
+		const shared = addWidget(db, SHARED_OWNER_ID, getSharedDashboardId(db), input);
+		expect(shared.widget.settings).toMatchObject({ accounts: 'all', mailboxes: 'all', count: 4 });
+		const own = addWidget(db, user.id, dashboardId, input);
+		expect(own.widget.settings).toMatchObject({ accounts: ['1'], mailboxes: ['1:2'] });
+	});
+
+	it('migrates users who changed their dashboard to it, everyone else to the shared one', () => {
+		const db = testDb();
+		const anna = makeUser(db, 'anna');
+		const ben = makeUser(db, 'ben');
+		resetLayout(db, anna.user.id, anna.dashboardId);
+		// Back to the previous schema, then apply the real migration file.
+		db.$client.exec('ALTER TABLE user_preferences DROP COLUMN use_personal_dashboard');
+		db.$client.exec(readFileSync('drizzle/0002_shared_dashboard.sql', 'utf8'));
+		expect(getCurrentDashboardId(db, anna.user.id)).toBe(anna.dashboardId);
+		expect(getCurrentDashboardId(db, ben.user.id)).toBe(getSharedDashboardId(db));
 	});
 });
 

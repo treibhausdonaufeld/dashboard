@@ -16,7 +16,8 @@
 		widget: WidgetInstance;
 		index: number;
 		fmt: Fmt;
-		onConfigure: () => void;
+		/** Missing when the user may not change this widget (shared dashboard). */
+		onConfigure?: () => void;
 		onDuplicate: () => void;
 		onRemove: () => void;
 		onKeyMove: (event: KeyboardEvent) => void;
@@ -179,15 +180,17 @@
 				>
 					<Icon name="refresh-cw" size={16} />
 				</button>
-				<button
-					type="button"
-					class="icon-btn"
-					onclick={onConfigure}
-					aria-label="{widget.title} einstellen"
-					title="Einstellen"
-				>
-					<Icon name="settings" size={16} />
-				</button>
+				{#if onConfigure}
+					<button
+						type="button"
+						class="icon-btn"
+						onclick={onConfigure}
+						aria-label="{widget.title} einstellen"
+						title="Einstellen"
+					>
+						<Icon name="settings" size={16} />
+					</button>
+				{/if}
 			{/if}
 		</div>
 	</header>
@@ -218,7 +221,7 @@
 					Daten von {relative(response.fetchedAt, fmt, now)} – die Quelle ist gerade nicht erreichbar.
 				</p>
 			{/if}
-			{#if response.data && 'invalidSelections' in response.data && response.data.invalidSelections.length}
+			{#if onConfigure && response.data && 'invalidSelections' in response.data && response.data.invalidSelections.length}
 				<p class="banner" role="status">
 					Einige gewählte Quellen gibt es nicht mehr. <button
 						type="button"
@@ -239,8 +242,14 @@
 			{:else if status === 'not_configured'}
 				<div class="state">
 					<Icon name="settings" />
-					<p>{response.error?.message}</p>
-					<button class="btn" type="button" onclick={onConfigure}>Einrichten</button>
+					<p>
+						{onConfigure
+							? response.error?.message
+							: 'Die gewählten Quellen sind für dich nicht freigegeben.'}
+					</p>
+					{#if onConfigure}
+						<button class="btn" type="button" onclick={onConfigure}>Einrichten</button>
+					{/if}
 				</div>
 			{:else if status === 'unauthorized'}
 				<div class="state">

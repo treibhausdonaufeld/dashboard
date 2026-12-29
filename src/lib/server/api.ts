@@ -79,6 +79,13 @@ export function handler<E extends RequestEvent>(fn: (event: E) => Promise<Respon
 				return apiError(event, error.status, error.code, error.message, error.extra);
 			const name = (error as Error)?.constructor?.name;
 			if (name === 'NotFoundError') return apiError(event, 404, 'NOT_FOUND', 'Nicht gefunden.');
+			if (name === 'ForbiddenError')
+				return apiError(
+					event,
+					403,
+					'FORBIDDEN',
+					'Nur Administrator:innen können das Standard-Dashboard ändern.'
+				);
 			if (name === 'ConflictError') {
 				return apiError(
 					event,

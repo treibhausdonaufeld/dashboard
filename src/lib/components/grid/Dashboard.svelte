@@ -20,15 +20,22 @@
 	interface DashboardView {
 		id: string;
 		name: string;
+		shared: boolean;
 		revision: number;
 		widgets: WidgetInstance[];
 	}
 
-	let { initial, fmt, maxWidgets }: { initial: DashboardView; fmt: Fmt; maxWidgets: number } =
-		$props();
+	let {
+		initial,
+		fmt,
+		maxWidgets,
+		canEdit
+	}: { initial: DashboardView; fmt: Fmt; maxWidgets: number; canEdit: boolean } = $props();
 
 	// svelte-ignore state_referenced_locally
 	let dashboard: DashboardView = $state(structuredClone(initial));
+	/** Outside edit mode, widgets of the shared dashboard cannot be changed by accident. */
+	const configurable = $derived(canEdit && (!dashboard.shared || ui.editing));
 	let breakpoint: Breakpoint = $state('desktop');
 	let mounted = $state(false);
 	let gridRef: WidgetGrid | undefined = $state();
@@ -45,6 +52,8 @@
 	onMount(() => {
 		const update = () => (breakpoint = breakpointForWidth(window.innerWidth));
 		update();
+		ui.saveState = 'idle';
+		ui.busy = false;
 		mounted = true;
 		window.addEventListener('resize', update);
 		const beforeUnload = (event: BeforeUnloadEvent) => {
@@ -113,7 +122,7 @@
 	}
 
 	async function reload() {
-		dashboard = await api<DashboardView>('/api/v1/dashboards/current');
+		dashboard = await api<DashboardView>(`/api/v1/dashboards/${dashboard.id}`);
 		pendingLayout = [];
 		conflict = false;
 		setSaveState('idle');
@@ -257,6 +266,14 @@
 {/if}
 
 {#if ui.editing}
+	{#if dashboard.shared}
+		<div class="notice shared" role="note">
+			<Icon name="users" />
+			<span>
+				Du bearbeitest das <strong>Standard-Dashboard</strong>. Änderungen gelten sofort für alle.
+			</span>
+		</div>
+	{/if}
 	<div class="edit-bar" role="toolbar" aria-label="Dashboard bearbeiten">
 		<button type="button" class="btn btn-primary" onclick={() => addDialog?.open()}>
 			<Icon name="plus" />Widget hinzufügen
@@ -274,13 +291,17 @@
 {#if !dashboard.widgets.length}
 	<div class="empty card">
 		<Icon name="layout-grid" size={32} />
-		<h2>Dein Dashboard ist leer</h2>
-		<p class="muted">
-			Füge Widgets hinzu, um Termine, Beschlüsse, Meldungen und mehr auf einen Blick zu sehen.
-		</p>
-		<button type="button" class="btn btn-primary" onclick={() => addDialog?.open()}>
-			<Icon name="plus" />Widget hinzufügen
-		</button>
+		<h2>{dashboard.shared ? 'Das Standard-Dashboard ist leer' : 'Dein Dashboard ist leer'}</h2>
+		{#if canEdit}
+			<p class="muted">
+				Füge Widgets hinzu, um Termine, Beschlüsse, Meldungen und mehr auf einen Blick zu sehen.
+			</p>
+			<button type="button" class="btn btn-primary" onclick={() => addDialog?.open()}>
+				<Icon name="plus" />Widget hinzufügen
+			</button>
+		{:else}
+			<p class="muted">Im Benutzermenü kannst du auf dein eigenes Dashboard wechseln.</p>
+		{/if}
 	</div>
 {:else if mounted}
 	<WidgetGrid
@@ -295,7 +316,7 @@
 				{widget}
 				{index}
 				{fmt}
-				onConfigure={() => configDialog?.open(widget)}
+				onConfigure={configurable ? () => configDialog?.open(widget) : undefined}
 				onDuplicate={() => duplicate(widget).catch(() => undefined)}
 				onRemove={() => remove(widget).catch(() => undefined)}
 				onKeyMove={(event) => keyMove(widget, event)}
@@ -313,7 +334,7 @@
 	</div>
 {/if}
 
-<ConfigDialog bind:this={configDialog} onSave={saveConfig} />
+<ConfigDialog bind:this={configDialog} onSave={saveConfig} shared={dashboard.shared} />
 <AddWidgetDialog
 	bind:this={addDialog}
 	onAdd={addWidget}
@@ -343,6 +364,10 @@
 	.notice.error {
 		background: var(--err-bg);
 		color: var(--err);
+	}
+	.notice.shared {
+		background: var(--accent-soft);
+		color: var(--accent-ink);
 	}
 	.notice span {
 		flex: 1;

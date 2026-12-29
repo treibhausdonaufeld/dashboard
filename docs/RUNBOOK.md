@@ -246,11 +246,13 @@ exchanged tokens and = `OIDC_CLIENT_ID` for the dashboard's own token.
   (minutes, the access-token lifetime), then ends.
 - Group changes take effect at the next login (the `groups` claim is read
   at login). Tool visibility is recomputed from those groups on every page
-  load. To force it, delete the user's sessions:
+  load, and so is the right to edit the shared default dashboard
+  (`OIDC_ADMIN_GROUPS`). To force it, delete the user's sessions:
   `DELETE FROM sessions WHERE user_id = (SELECT id FROM users WHERE username = '…');`
   (use the `sqlite3` CLI against a stopped copy or via a short maintenance window).
 - To erase a user's dashboard data: delete the row in `users`; dashboards,
-  widgets, layouts, preferences and sessions cascade.
+  widgets, layouts, preferences and sessions cascade. Never delete the row
+  with id `shared-dashboard`: it owns the default dashboard everyone sees.
 
 ## 12. Upstream API changes
 

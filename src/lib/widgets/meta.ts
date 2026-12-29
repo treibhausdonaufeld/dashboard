@@ -49,7 +49,15 @@ export type FieldDescriptor =
 	  }
 	| { key: string; kind: 'boolean'; label: string }
 	| { key: string; kind: 'select'; label: string; choices: { value: string; label: string }[] }
-	| { key: string; kind: 'source'; label: string; optionsKind: OptionsKind; allLabel: string }
+	| {
+			key: string;
+			kind: 'source';
+			label: string;
+			optionsKind: OptionsKind;
+			allLabel: string;
+			/** The choices exist for one user only, so the shared dashboard always uses 'all'. */
+			perUser?: boolean;
+	  }
 	| {
 			key: string;
 			kind: 'sourceSingle';
@@ -257,14 +265,16 @@ export const WIDGETS: Record<WidgetType, WidgetMeta> = {
 				kind: 'source',
 				label: 'Konten',
 				optionsKind: 'accounts',
-				allLabel: 'Alle Konten'
+				allLabel: 'Alle Konten',
+				perUser: true
 			},
 			{
 				key: 'mailboxes',
 				kind: 'source',
 				label: 'Ordner',
 				optionsKind: 'mailboxes',
-				allLabel: 'Posteingänge'
+				allLabel: 'Posteingänge',
+				perUser: true
 			},
 			count(),
 			{ key: 'unreadOnly', kind: 'boolean', label: 'Nur ungelesene' },

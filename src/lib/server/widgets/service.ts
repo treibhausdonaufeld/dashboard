@@ -10,6 +10,7 @@ import type {
 	WidgetDataResponse,
 	WidgetType
 } from '#lib/widgets/meta.ts';
+import { matchCollection } from '#lib/widgets/collections.ts';
 import { WIDGETS, isWidgetType } from '#lib/widgets/meta.ts';
 import { CredentialError, getDownstreamToken } from '../auth/credentials';
 import { TtlCache, stableKey } from '../cache/lru';
@@ -167,10 +168,10 @@ function select<T extends { id: string }>(
 	selection: 'all' | string[]
 ): { chosen: T[]; invalid: string[] } {
 	if (selection === 'all') return { chosen: all, invalid: [] };
-	const byId = new Map(all.map((c) => [c.id, c]));
+	const matches = selection.map((id) => ({ id, item: matchCollection(all, id) }));
 	return {
-		chosen: selection.map((id) => byId.get(id)).filter((c): c is T => !!c),
-		invalid: selection.filter((id) => !byId.has(id))
+		chosen: [...new Set(matches.map((m) => m.item))].filter((c): c is T => !!c),
+		invalid: matches.filter((m) => !m.item).map((m) => m.id)
 	};
 }
 

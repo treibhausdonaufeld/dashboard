@@ -158,6 +158,24 @@ describe('nextcloud widgets through the service (fake Nextcloud)', () => {
 		expect(data.items[0]!.url.startsWith('https://wir.treibhausdonaufeld.at/')).toBe(true);
 	});
 
+	it('resolves calendars selected by an admin of the shared dashboard', async () => {
+		fakeNextcloud();
+		const ctx = {
+			db: testDb(),
+			userId: 'u-shared',
+			sessionId: 's1',
+			timezone: 'Europe/Vienna',
+			requestId: 'r',
+			now
+		};
+		const calendars = ['/remote.php/dav/calendars/admin/haus_shared_by_anna/'];
+		const response = await getWidgetData(ctx, {
+			type: 'nextcloud-calendar',
+			settingsJson: JSON.stringify({ calendars })
+		});
+		expect(response.data).toMatchObject({ items: [{ title: 'Hausputz' }], invalidSelections: [] });
+	});
+
 	it('reports removed calendar selections', async () => {
 		fakeNextcloud();
 		const ctx = {

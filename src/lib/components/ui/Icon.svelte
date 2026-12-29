@@ -23,6 +23,7 @@
 	import ArchiveIcon from '@lucide/svelte/icons/archive';
 	import SendIcon from '@lucide/svelte/icons/send';
 	import UserCogIcon from '@lucide/svelte/icons/user-cog';
+	import UsersIcon from '@lucide/svelte/icons/users';
 	import MenuIcon from '@lucide/svelte/icons/menu';
 	import XIcon from '@lucide/svelte/icons/x';
 	import RefreshCwIcon from '@lucide/svelte/icons/refresh-cw';
@@ -82,6 +83,7 @@
 		archive: ArchiveIcon,
 		send: SendIcon,
 		'user-cog': UserCogIcon,
+		users: UsersIcon,
 		menu: MenuIcon,
 		x: XIcon,
 		'refresh-cw': RefreshCwIcon,

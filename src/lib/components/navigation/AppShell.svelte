@@ -12,11 +12,12 @@
 
 	type Theme = 'system' | 'light' | 'dark';
 	interface Data {
-		user: { displayName: string; username: string | null };
+		user: { displayName: string; username: string | null; isAdmin: boolean };
 		preferences: {
 			theme: Theme;
 			sidebarCollapsed: boolean;
 			installNoteDismissed: boolean;
+			usePersonalDashboard: boolean;
 			locale: string;
 			timezone: string;
 		};
@@ -143,6 +144,46 @@
 		}).catch(() => undefined);
 	}
 
+	let userMenu: HTMLDetailsElement | undefined = $state();
+	// svelte-ignore state_referenced_locally
+	let choice = $state(data.preferences.usePersonalDashboard);
+	let switching = false;
+	let switchFailed = $state(false);
+	const personal = $derived(data.preferences.usePersonalDashboard);
+	const canEdit = $derived(personal || data.user.isAdmin);
+
+	function startEditing() {
+		ui.editing = true;
+		if (userMenu) userMenu.open = false;
+		// The focused menu entry is hidden now; continue at the edit controls.
+		document.getElementById('main')?.focus({ preventScroll: true });
+	}
+
+	async function selectDashboard() {
+		// A second change while the first is being saved is picked up by the loop below.
+		if (switching) return;
+		switching = true;
+		switchFailed = false;
+		ui.editing = false;
+		try {
+			let saved: boolean;
+			do {
+				saved = choice;
+				await api('/api/v1/me/preferences', {
+					method: 'PATCH',
+					body: { usePersonalDashboard: saved }
+				});
+			} while (saved !== choice);
+			await invalidateAll();
+			announce(saved ? 'Mein Dashboard wird angezeigt' : 'Standard-Dashboard wird angezeigt');
+		} catch {
+			switchFailed = true;
+			choice = personal;
+		} finally {
+			switching = false;
+		}
+	}
+
 	const currentTheme = $derived(THEMES.find((t) => t.value === theme) ?? THEMES[0]!);
 	const initials = $derived(
 		data.user.displayName
@@ -207,7 +248,7 @@
 			>
 				<Icon name={collapsed ? 'panel-left-open' : 'panel-left-close'} />
 			</button>
-			<h1>Mein Dashboard</h1>
+			<h1>{personal ? 'Mein Dashboard' : 'Treibhaus Dashboard'}</h1>
 			<div class="actions">
 				{#if ui.saveState !== 'idle'}
 					<span class="save-state {ui.saveState}" role="status">
@@ -229,15 +270,11 @@
 				>
 					<Icon name="refresh-cw" />
 				</button>
-				<button
-					type="button"
-					class="btn {ui.editing ? 'btn-primary' : ''}"
-					onclick={() => (ui.editing = !ui.editing)}
-					aria-pressed={ui.editing}
-				>
-					<Icon name={ui.editing ? 'check' : 'pencil'} />
-					<span class="hide-sm">{ui.editing ? 'Fertig' : 'Bearbeiten'}</span>
-				</button>
+				{#if ui.editing}
+					<button type="button" class="btn btn-primary" onclick={() => (ui.editing = false)}>
+						<Icon name="check" />Fertig
+					</button>
+				{/if}
 				<button
 					type="button"
 					class="icon-btn"
@@ -247,7 +284,7 @@
 				>
 					<Icon name={currentTheme.icon} />
 				</button>
-				<details class="user-menu">
+				<details class="user-menu" bind:this={userMenu}>
 					<summary aria-label="Benutzermenü für {data.user.displayName}">
 						<span class="avatar" aria-hidden="true">{initials}</span>
 						<span class="name hide-sm">{data.user.displayName}</span>
@@ -266,6 +303,37 @@
 								installieren.
 							</p>
 						{/if}
+						<fieldset class="dashboards" disabled={!hydrated}>
+							<legend>Dashboard</legend>
+							<label>
+								<input
+									type="radio"
+									name="dashboard"
+									value={false}
+									bind:group={choice}
+									onchange={selectDashboard}
+								/>
+								<span>Standard<small class="muted">Für alle, laufend gepflegt</small></span>
+							</label>
+							<label>
+								<input
+									type="radio"
+									name="dashboard"
+									value={true}
+									bind:group={choice}
+									onchange={selectDashboard}
+								/>
+								<span>Mein Dashboard<small class="muted">Selbst zusammengestellt</small></span>
+							</label>
+							{#if switchFailed}
+								<p class="error" role="alert">Wechsel fehlgeschlagen. Bitte erneut versuchen.</p>
+							{/if}
+							{#if canEdit && !ui.editing}
+								<button type="button" class="btn btn-ghost" onclick={startEditing}>
+									<Icon name="pencil" />{personal ? 'Dashboard bearbeiten' : 'Standard bearbeiten'}
+								</button>
+							{/if}
+						</fieldset>
 						<div class="region">
 							<label>
 								<span>Sprache und Datumsformat</span>
@@ -470,6 +538,42 @@
 	}
 	.who {
 		margin: 0 0 8px;
+	}
+	.dashboards {
+		margin: 0;
+		padding: 8px 0;
+		border: 0;
+		border-top: 1px solid var(--line);
+	}
+	.dashboards legend {
+		float: left;
+		width: 100%;
+		padding: 0;
+		font-size: var(--text-xs);
+		font-weight: 600;
+	}
+	.dashboards label {
+		clear: both;
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		min-height: 48px;
+		cursor: pointer;
+	}
+	.dashboards input {
+		width: 20px;
+		height: 20px;
+		margin: 0;
+		accent-color: var(--primary);
+	}
+	.dashboards small {
+		display: block;
+		font-size: var(--text-xs);
+	}
+	.dashboards .error {
+		margin: 4px 0;
+		font-size: var(--text-sm);
+		color: var(--err);
 	}
 	.region {
 		display: flex;
