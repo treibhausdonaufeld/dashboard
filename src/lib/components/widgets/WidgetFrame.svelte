@@ -337,7 +337,7 @@
 		flex: 1;
 		overflow: auto;
 		padding: 4px 12px;
-		overscroll-behavior: contain;
+		/* No overscroll-behavior: contain here: it stops swipes that start on a widget from scrolling the page. */
 	}
 	.state {
 		display: flex;
