@@ -1,7 +1,9 @@
 /**
  * Dashboards, widgets and per-breakpoint layouts. Every function takes the
  * acting user's id and only touches rows reachable through that user's
- * dashboards; foreign IDs behave exactly like missing ones.
+ * dashboards; foreign IDs behave exactly like missing ones. The one exception
+ * is the shared dashboard: everyone may read it, only admins may change it
+ * (see editOwnerId).
  */
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
@@ -17,7 +19,7 @@ import { DEFAULT_WIDGETS, packLayouts } from '../../widgets/defaults';
 import { normalizeSettings, readStoredSettings, validateLayout } from '../../widgets/schemas';
 import { WIDGETS } from '#lib/widgets/meta.ts';
 import type { Db } from '../client';
-import { dashboards, userPreferences, widgetLayouts, widgets } from '../schema';
+import { dashboards, userPreferences, users, widgetLayouts, widgets } from '../schema';
 
 export type DashboardRow = typeof dashboards.$inferSelect;
 export type WidgetRow = typeof widgets.$inferSelect;
@@ -25,11 +27,14 @@ export type WidgetRow = typeof widgets.$inferSelect;
 export interface DashboardView {
 	id: string;
 	name: string;
+	/** The admin-maintained dashboard everyone sees by default. */
+	shared: boolean;
 	revision: number;
 	widgets: WidgetInstance[];
 }
 
 export class NotFoundError extends Error {}
+export class ForbiddenError extends Error {}
 export class ConflictError extends Error {
 	constructor(readonly currentRevision: number) {
 		super('Revision conflict');
@@ -46,58 +51,176 @@ export class ValidationError extends Error {
 
 export const MAX_WIDGETS_PER_DASHBOARD = 40;
 
-/** Creates preferences and the default dashboard on first login, in one transaction. */
+/**
+ * Owner of the one dashboard shared by everyone. It is an internal user row
+ * nobody can log in as, so the shared dashboard outlives every admin account.
+ */
+export const SHARED_OWNER_ID = 'shared-dashboard';
+
+/** Inserts a user's (or the shared) dashboard with the built-in widgets. */
+function insertDefaultDashboard(tx: Db, userId: string, name: string, now: number): string {
+	const dashboardId = randomUUID();
+	tx.insert(dashboards)
+		.values({
+			id: dashboardId,
+			userId,
+			name,
+			isDefault: true,
+			revision: 1,
+			settingsJson: '{}',
+			createdAt: now,
+			updatedAt: now
+		})
+		.run();
+	const layouts = packLayouts(DEFAULT_WIDGETS);
+	DEFAULT_WIDGETS.forEach((type, index) => {
+		const widgetId = randomUUID();
+		tx.insert(widgets)
+			.values({
+				id: widgetId,
+				dashboardId,
+				type,
+				title: WIDGETS[type].defaultTitle,
+				settingsJson: JSON.stringify(normalizeSettings(type, {})),
+				createdAt: now + index,
+				updatedAt: now
+			})
+			.run();
+		for (const breakpoint of BREAKPOINTS) {
+			tx.insert(widgetLayouts)
+				.values({ widgetId, breakpoint, ...layouts[index]![breakpoint] })
+				.run();
+		}
+	});
+	return dashboardId;
+}
+
+function findDefaultDashboard(db: Db, userId: string): DashboardRow | undefined {
+	return db
+		.select()
+		.from(dashboards)
+		.where(and(eq(dashboards.userId, userId), eq(dashboards.isDefault, true)))
+		.get();
+}
+
+/** Creates preferences and the personal dashboard on first login, in one transaction. */
 export function initializeUser(db: Db, userId: string, now = Date.now()): string {
 	return db.transaction((tx) => {
-		const prefs = tx.select().from(userPreferences).where(eq(userPreferences.userId, userId)).get();
-		const existing = tx
-			.select({ id: dashboards.id })
-			.from(dashboards)
-			.where(and(eq(dashboards.userId, userId), eq(dashboards.isDefault, true)))
-			.get();
-		if (prefs && existing) return existing.id;
-		const dashboardId = existing?.id ?? randomUUID();
-		if (!existing) {
-			tx.insert(dashboards)
-				.values({
-					id: dashboardId,
-					userId,
-					name: 'Mein Dashboard',
-					isDefault: true,
-					revision: 1,
-					settingsJson: '{}',
-					createdAt: now,
-					updatedAt: now
-				})
-				.run();
-			const layouts = packLayouts(DEFAULT_WIDGETS);
-			DEFAULT_WIDGETS.forEach((type, index) => {
-				const widgetId = randomUUID();
-				tx.insert(widgets)
-					.values({
-						id: widgetId,
-						dashboardId,
-						type,
-						title: WIDGETS[type].defaultTitle,
-						settingsJson: JSON.stringify(normalizeSettings(type, {})),
-						createdAt: now + index,
-						updatedAt: now
-					})
-					.run();
-				for (const breakpoint of BREAKPOINTS) {
-					tx.insert(widgetLayouts)
-						.values({ widgetId, breakpoint, ...layouts[index]![breakpoint] })
-						.run();
-				}
-			});
-		}
+		const t = tx as unknown as Db;
+		const prefs = t.select().from(userPreferences).where(eq(userPreferences.userId, userId)).get();
+		const dashboardId =
+			findDefaultDashboard(t, userId)?.id ??
+			insertDefaultDashboard(t, userId, 'Mein Dashboard', now);
 		if (!prefs) {
-			tx.insert(userPreferences)
+			t.insert(userPreferences)
 				.values({ userId, defaultDashboardId: dashboardId, updatedAt: now })
 				.run();
 		}
 		return dashboardId;
 	});
+}
+
+/** The dashboard shared by everyone; created with the built-in widgets on first use. */
+export function getSharedDashboardId(db: Db, now = Date.now()): string {
+	const existing = findDefaultDashboard(db, SHARED_OWNER_ID);
+	if (existing) return existing.id;
+	return db.transaction((tx) => {
+		const t = tx as unknown as Db;
+		t.insert(users)
+			.values({
+				id: SHARED_OWNER_ID,
+				issuer: 'internal',
+				subject: SHARED_OWNER_ID,
+				createdAt: now,
+				updatedAt: now
+			})
+			.onConflictDoNothing()
+			.run();
+		return insertDefaultDashboard(t, SHARED_OWNER_ID, 'Treibhaus Dashboard', now);
+	});
+}
+
+/** The dashboard the user currently looks at: the shared one unless they opted out. */
+export function getCurrentDashboardId(db: Db, userId: string): string {
+	const prefs = db
+		.select({ personal: userPreferences.usePersonalDashboard })
+		.from(userPreferences)
+		.where(eq(userPreferences.userId, userId))
+		.get();
+	return prefs?.personal ? getDefaultDashboardId(db, userId) : getSharedDashboardId(db);
+}
+
+/**
+ * Switches between the shared and the personal dashboard. A personal dashboard
+ * that was never changed (revision 1) starts as a copy of the current shared
+ * one; anything the user has edited is left alone.
+ */
+export function selectDashboard(db: Db, userId: string, personal: boolean, now = Date.now()) {
+	db.transaction((tx) => {
+		const t = tx as unknown as Db;
+		const prefs = t.select().from(userPreferences).where(eq(userPreferences.userId, userId)).get();
+		if (prefs?.usePersonalDashboard === personal) return;
+		if (personal) {
+			const own = ownedDashboard(t, userId, getDefaultDashboardId(t, userId));
+			if (own.revision === 1) copyWidgets(t, getSharedDashboardId(t, now), own.id, now);
+		}
+		t.update(userPreferences)
+			.set({ usePersonalDashboard: personal, updatedAt: now })
+			.where(eq(userPreferences.userId, userId))
+			.run();
+	});
+}
+
+/** Replaces the target's widgets with copies of the source's. */
+function copyWidgets(tx: Db, sourceId: string, targetId: string, now: number): void {
+	tx.delete(widgets).where(eq(widgets.dashboardId, targetId)).run();
+	for (const row of tx.select().from(widgets).where(eq(widgets.dashboardId, sourceId)).all()) {
+		const id = randomUUID();
+		// createdAt is kept: it defines the widget order.
+		tx.insert(widgets)
+			.values({ ...row, id, dashboardId: targetId, updatedAt: now })
+			.run();
+		for (const layout of tx
+			.select()
+			.from(widgetLayouts)
+			.where(eq(widgetLayouts.widgetId, row.id))
+			.all())
+			tx.insert(widgetLayouts)
+				.values({ ...layout, widgetId: id })
+				.run();
+	}
+}
+
+/**
+ * The owner id to pass to the mutating functions below: the user, or the
+ * shared owner when an admin edits the shared dashboard. This is the only way
+ * to obtain write access to it.
+ */
+export function editOwnerId(
+	db: Db,
+	user: { id: string; isAdmin: boolean },
+	target: { dashboardId: string } | { widgetId: string }
+): string {
+	const shared =
+		'dashboardId' in target
+			? db
+					.select({ id: dashboards.id })
+					.from(dashboards)
+					.where(and(eq(dashboards.id, target.dashboardId), eq(dashboards.userId, SHARED_OWNER_ID)))
+					.get()
+			: getOwnedWidget(db, SHARED_OWNER_ID, target.widgetId);
+	if (!shared) return user.id;
+	if (!user.isAdmin) throw new ForbiddenError('Shared dashboard is read-only');
+	return SHARED_OWNER_ID;
+}
+
+/** Validated settings; the shared dashboard cannot hold choices that only exist for one user. */
+function settingsFor(ownerId: string, type: WidgetType, raw: unknown): Record<string, unknown> {
+	const settings: Record<string, unknown> = normalizeSettings(type, raw);
+	if (ownerId === SHARED_OWNER_ID)
+		for (const field of WIDGETS[type].fields)
+			if (field.kind === 'source' && field.perUser) settings[field.key] = 'all';
+	return settings;
 }
 
 function ownedDashboard(db: Db, userId: string, dashboardId: string): DashboardRow {
@@ -118,6 +241,11 @@ export function getOwnedWidget(db: Db, userId: string, widgetId: string): Widget
 		.where(and(eq(widgets.id, widgetId), eq(dashboards.userId, userId)))
 		.get();
 	return row?.widget;
+}
+
+/** Widgets the user may view: their own and those of the shared dashboard. */
+export function getReadableWidget(db: Db, userId: string, widgetId: string): WidgetRow | undefined {
+	return getOwnedWidget(db, userId, widgetId) ?? getOwnedWidget(db, SHARED_OWNER_ID, widgetId);
 }
 
 function toInstance(
@@ -141,7 +269,14 @@ function toInstance(
 }
 
 export function getDashboardView(db: Db, userId: string, dashboardId: string): DashboardView {
-	const dashboard = ownedDashboard(db, userId, dashboardId);
+	const dashboard = db
+		.select()
+		.from(dashboards)
+		.where(
+			and(eq(dashboards.id, dashboardId), inArray(dashboards.userId, [userId, SHARED_OWNER_ID]))
+		)
+		.get();
+	if (!dashboard) throw new NotFoundError('Dashboard not found');
 	const rows = db
 		.select()
 		.from(widgets)
@@ -168,18 +303,15 @@ export function getDashboardView(db: Db, userId: string, dashboardId: string): D
 	return {
 		id: dashboard.id,
 		name: dashboard.name,
+		shared: dashboard.userId === SHARED_OWNER_ID,
 		revision: dashboard.revision,
 		widgets: rows.map((row) => toInstance(row, layouts))
 	};
 }
 
+/** The user's personal dashboard. */
 export function getDefaultDashboardId(db: Db, userId: string): string {
-	const row = db
-		.select({ id: dashboards.id })
-		.from(dashboards)
-		.where(and(eq(dashboards.userId, userId), eq(dashboards.isDefault, true)))
-		.get();
-	return row?.id ?? initializeUser(db, userId);
+	return findDefaultDashboard(db, userId)?.id ?? initializeUser(db, userId);
 }
 
 function bump(db: Db, dashboardId: string, now: number): number {
@@ -230,7 +362,7 @@ export function addWidget(
 			.where(eq(widgets.dashboardId, dashboardId))
 			.all();
 		if (existing.length >= MAX_WIDGETS_PER_DASHBOARD) throw new ValidationError('Too many widgets');
-		const settings = normalizeSettings(input.type, input.settings ?? {});
+		const settings = settingsFor(userId, input.type, input.settings ?? {});
 		const id = randomUUID();
 		const title =
 			(input.title ?? WIDGETS[input.type].defaultTitle).trim().slice(0, 80) ||
@@ -292,7 +424,7 @@ export function updateWidget(
 		const set: Partial<WidgetRow> = { updatedAt: now };
 		if (patch.title !== undefined) set.title = patch.title;
 		if (patch.settings !== undefined)
-			set.settingsJson = JSON.stringify(normalizeSettings(row.type, patch.settings));
+			set.settingsJson = JSON.stringify(settingsFor(userId, row.type, patch.settings));
 		t.update(widgets).set(set).where(eq(widgets.id, widgetId)).run();
 		const revision = bump(t, row.dashboardId, now);
 		return {

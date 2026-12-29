@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { getDb } from '#lib/server/db/client.ts';
-import { deleteWidget, updateWidget } from '#lib/server/db/repositories/dashboards.ts';
+import { deleteWidget, editOwnerId, updateWidget } from '#lib/server/db/repositories/dashboards.ts';
 import { handler, ok, readJson, requireUser } from '#lib/server/api.ts';
 import { titleSchema } from '#lib/server/widgets/schemas.ts';
 
@@ -11,10 +11,14 @@ const schema = z
 export const PATCH = handler(async (event) => {
 	const { user } = requireUser(event);
 	const patch = await readJson(event.request, schema);
-	return ok(updateWidget(getDb(), user.id, event.params.id!, patch));
+	const db = getDb();
+	const owner = editOwnerId(db, user, { widgetId: event.params.id! });
+	return ok(updateWidget(db, owner, event.params.id!, patch));
 });
 
 export const DELETE = handler((event) => {
 	const { user } = requireUser(event);
-	return ok(deleteWidget(getDb(), user.id, event.params.id!));
+	const db = getDb();
+	const owner = editOwnerId(db, user, { widgetId: event.params.id! });
+	return ok(deleteWidget(db, owner, event.params.id!));
 });

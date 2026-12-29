@@ -30,7 +30,8 @@ export const load: LayoutServerLoad = ({ locals, cookies, url }) => {
 			locale: prefs?.locale ?? 'de-AT',
 			timezone: prefs?.timezone ?? 'Europe/Vienna',
 			sidebarCollapsed: prefs?.sidebarCollapsed ?? false,
-			installNoteDismissed: prefs?.installNoteDismissed ?? false
+			installNoteDismissed: prefs?.installNoteDismissed ?? false,
+			usePersonalDashboard: prefs?.usePersonalDashboard ?? false
 		},
 		tools: toolsForUser(db, user.id, user.groups),
 		csrfToken: locals.session!.csrfToken,

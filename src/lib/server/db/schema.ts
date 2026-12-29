@@ -42,6 +42,10 @@ export const userPreferences = sqliteTable(
 		installNoteDismissed: integer('install_note_dismissed', { mode: 'boolean' })
 			.notNull()
 			.default(false),
+		/** false = the admin-maintained dashboard shared by everyone; true = the user's own. */
+		usePersonalDashboard: integer('use_personal_dashboard', { mode: 'boolean' })
+			.notNull()
+			.default(false),
 		defaultDashboardId: text('default_dashboard_id'),
 		updatedAt: integer('updated_at').notNull()
 	},

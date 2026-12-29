@@ -3,8 +3,9 @@
 A personal start page for members of the Treibhaus Donaufeld: upcoming
 appointments, birthdays, the latest decisions and protocols, open
 Meldesystem issues, recent mail and open polls, plus a sidebar with the
-community's tools. Users arrange the widgets per screen size (mobile,
-tablet, desktop). It runs as a website, an installable app (PWA), and
+community's tools. Everyone starts on a shared default dashboard maintained
+by admins and can switch to a personal one, whose widgets they arrange per
+screen size (mobile, tablet, desktop). It runs as a website, an installable app (PWA), and
 inside Nextcloud through External Sites.
 
 The full design is in [PLAN.md](PLAN.md). Operations are in
@@ -41,6 +42,22 @@ Browser ── /api/v1/* (session cookie + CSRF header) ──> SvelteKit BFF �
 | Beschlüsse, Protokolle | nextcloud-bot `/api/v1/decisions`, `/api/v1/protocols` | `BOT_API_TOKEN`      |
 
 Each widget loads and fails on its own; a slow source never blocks the page.
+
+## Shared and personal dashboard
+
+The user menu (top right) switches between **Standard**, the dashboard
+shared by everyone, and **Mein Dashboard**, the user's own. Members of
+`OIDC_ADMIN_GROUPS` (default `admin`) also see "Standard bearbeiten"
+there; their changes to widgets, settings and layout apply to everyone on the
+next page load. For everybody else the server refuses changes to it.
+
+- Widgets always load with the viewer's own account, so personal widgets
+  (mail, issues, polls) show each member their own data.
+- Calendars and address books an admin selects are matched to each member's
+  view of the same Nextcloud share. Members without access see a note.
+  Mail accounts and folders cannot be preselected.
+- A personal dashboard starts as a copy of the shared one at the moment of
+  switching, until its owner changes it.
 
 ## Development
 

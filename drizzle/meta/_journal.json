@@ -15,6 +15,13 @@
       "when": 1798528683430,
       "tag": "0001_install_note",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798554494391,
+      "tag": "0002_shared_dashboard",
+      "breakpoints": true
     }
   ]
 }

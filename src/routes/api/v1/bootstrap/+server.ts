@@ -1,5 +1,5 @@
 import { getDb } from '#lib/server/db/client.ts';
-import { getDashboardView, getDefaultDashboardId } from '#lib/server/db/repositories/dashboards.ts';
+import { getDashboardView, getCurrentDashboardId } from '#lib/server/db/repositories/dashboards.ts';
 import { toolsForUser } from '#lib/server/db/repositories/tools.ts';
 import { getPreferences } from '#lib/server/db/repositories/users.ts';
 import { handler, ok, requireUser } from '#lib/server/api.ts';
@@ -16,10 +16,11 @@ export const GET = handler((event) => {
 			locale: prefs?.locale ?? 'de-AT',
 			timezone: prefs?.timezone ?? 'Europe/Vienna',
 			sidebarCollapsed: prefs?.sidebarCollapsed ?? false,
-			installNoteDismissed: prefs?.installNoteDismissed ?? false
+			installNoteDismissed: prefs?.installNoteDismissed ?? false,
+			usePersonalDashboard: prefs?.usePersonalDashboard ?? false
 		},
 		csrfToken: session.csrfToken,
-		dashboard: getDashboardView(db, user.id, getDefaultDashboardId(db, user.id)),
+		dashboard: getDashboardView(db, user.id, getCurrentDashboardId(db, user.id)),
 		tools: toolsForUser(db, user.id, user.groups),
 		widgetCatalog: catalog()
 	});

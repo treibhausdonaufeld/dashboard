@@ -67,7 +67,7 @@ These were part of the approved proposal and are the default implementation deci
 | Default locale | German (`de-AT`), with localization-ready message catalogs |
 | Default timezone | `Europe/Vienna`, configurable per user |
 | Theme | Light/dark/system, persisted per user |
-| Dashboard count | One default dashboard per user initially; schema supports more later |
+| Dashboard count | One shared default dashboard maintained by admins plus one personal dashboard per user; users switch between them |
 | Upstream access | Server-side BFF calls only; no upstream tokens in the browser |
 | Private offline data | Not cached by the service worker |
 | Bot machine authentication | Dedicated read-only service credential |
@@ -1096,6 +1096,7 @@ Internal logs may associate the request ID with normalized upstream status/error
 
 - Every widget query joins through its dashboard and checks ownership.
 - Every dashboard mutation checks ownership.
+- The shared dashboard (owned by the internal user `shared-dashboard`) is readable by everyone; only `OIDC_ADMIN_GROUPS` members may change it, others receive `403`.
 - Tool group restrictions are checked server-side as well as filtered in UI.
 - IDs are unguessable UUIDs, but unguessability is not treated as authorization.
 - User A requesting User B's widget ID receives `404` or an equivalent non-enumerating response.
@@ -1132,6 +1133,7 @@ locale               TEXT NOT NULL DEFAULT 'de-AT'
 timezone             TEXT NOT NULL DEFAULT 'Europe/Vienna'
 sidebar_collapsed    INTEGER NOT NULL DEFAULT 0
 install_note_dismissed INTEGER NOT NULL DEFAULT 0
+use_personal_dashboard INTEGER NOT NULL DEFAULT 0
 default_dashboard_id TEXT
 updated_at           INTEGER NOT NULL
 ```
@@ -1189,7 +1191,7 @@ created_at   INTEGER NOT NULL
 updated_at   INTEGER NOT NULL
 ```
 
-Add indexes for user/default lookup. Only one default dashboard is created by the initial UI.
+Add indexes for user/default lookup. Each user has one personal dashboard; the shared one belongs to the internal user `shared-dashboard`.
 
 ### 14.7 `widgets`
 

@@ -6,6 +6,16 @@
 	const fmt = $derived({ locale: data.preferences.locale, timeZone: data.preferences.timezone });
 </script>
 
-<svelte:head><title>Mein Dashboard · Treibhaus</title></svelte:head>
+<svelte:head>
+	<title>{data.dashboard.shared ? 'Dashboard' : 'Mein Dashboard'} · Treibhaus</title>
+</svelte:head>
 
-<Dashboard initial={data.dashboard} {fmt} maxWidgets={data.maxWidgets} />
+<!-- Switching between the shared and the personal dashboard starts from a clean state. -->
+{#key data.dashboard.id}
+	<Dashboard
+		initial={data.dashboard}
+		{fmt}
+		maxWidgets={data.maxWidgets}
+		canEdit={!data.dashboard.shared || data.user.isAdmin}
+	/>
+{/key}

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { api, ApiError } from '#lib/client/api.ts';
 	import Icon from '#lib/components/ui/Icon.svelte';
+	import { matchCollection } from '#lib/widgets/collections.ts';
 	import {
 		WIDGETS,
 		isWidgetType,
@@ -16,8 +17,11 @@
 	}
 
 	let {
-		onSave
+		onSave,
+		shared
 	}: {
+		/** Editing the shared dashboard: choices that only exist for one user are not offered. */
+		shared: boolean;
 		onSave: (
 			widget: WidgetInstance,
 			patch: { title: string; settings: Record<string, unknown> }
@@ -35,6 +39,10 @@
 
 	const meta = $derived(widget && isWidgetType(widget.type) ? WIDGETS[widget.type] : null);
 
+	const fields = $derived(
+		(meta?.fields ?? []).filter((f) => !(shared && f.kind === 'source' && f.perUser))
+	);
+
 	export function open(target: WidgetInstance) {
 		widget = target;
 		title = target.title;
@@ -42,7 +50,7 @@
 		options = {};
 		error = null;
 		dialog?.showModal();
-		for (const field of meta?.fields ?? []) {
+		for (const field of fields) {
 			if (field.kind === 'source' || field.kind === 'sourceSingle')
 				void loadOptions(field.optionsKind);
 		}
@@ -56,6 +64,12 @@
 				`/api/v1/widgets/${widget.id}/options?kind=${kind}`
 			);
 			options[kind] = { loading: false, items: result.items, error: null };
+			// Choices made by another admin refer to their view of the same collection.
+			for (const field of fields)
+				if (field.kind === 'source' && field.optionsKind === kind && values[field.key] !== 'all')
+					values[field.key] = [
+						...new Set(selected(field).map((id) => matchCollection(result.items, id)?.id ?? id))
+					];
 		} catch (e) {
 			options[kind] = {
 				loading: false,
@@ -117,7 +131,7 @@
 					<span>Titel</span>
 					<input type="text" bind:value={title} required maxlength="80" />
 				</label>
-				{#each meta.fields as field (field.key)}
+				{#each fields as field (field.key)}
 					{#if field.kind === 'number'}
 						<label class="field">
 							<span>{field.label}{field.unit ? ` (${field.unit})` : ''}</span>
