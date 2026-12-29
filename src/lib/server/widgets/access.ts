@@ -6,6 +6,8 @@
 import { WIDGET_TYPES, type WidgetType } from '#lib/widgets/meta.ts';
 import { hasRequiredGroup } from '../auth/groups';
 import { getConfig } from '../config';
+import type { DashboardView } from '../db/repositories/dashboards';
+import { omitWidgets } from './order';
 
 export function canUseWidget(type: string, groups: string[]): boolean {
 	return type !== 'nextcloud-mail' || hasRequiredGroup(groups, getConfig().mailWidgetGroups);
@@ -16,9 +18,6 @@ export function availableWidgetTypes(groups: string[]): WidgetType[] {
 }
 
 /** The dashboard as the user may see it. */
-export function visibleDashboard<T extends { widgets: { type: string }[] }>(
-	view: T,
-	groups: string[]
-): T {
-	return { ...view, widgets: view.widgets.filter((w) => canUseWidget(w.type, groups)) };
+export function visibleDashboard(view: DashboardView, groups: string[]): DashboardView {
+	return { ...view, widgets: omitWidgets(view.widgets, (w) => canUseWidget(w.type, groups)) };
 }

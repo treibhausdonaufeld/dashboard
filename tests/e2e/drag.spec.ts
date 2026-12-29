@@ -129,3 +129,63 @@ test('added widgets can be dragged and resized', async ({ page, isMobile }) => {
 	await drag(page, handle, { x: handle.x, y: handle.y - 300 }, isMobile);
 	await expect.poll(() => read('gs-y')).toBeLessThan(row);
 });
+
+test('small screens show the widgets in the order of the big screen', async ({
+	page,
+	isMobile
+}) => {
+	test.skip(isMobile, 'starts on a big screen');
+	/** Titles as they appear on a one-column screen. */
+	const titles = () =>
+		page.locator('.grid-stack-item').evaluateAll((els) =>
+			els
+				.map((el) => ({
+					title: el.querySelector('h2')!.textContent,
+					top: el.getBoundingClientRect().top
+				}))
+				.sort((a, b) => a.top - b.top)
+				.map((i) => i.title)
+		);
+	const phone = { width: 412, height: 839 };
+	const before = [
+		'Nächste Termine',
+		'Meine offenen Meldungen',
+		'Neueste Beschlüsse',
+		'Neueste E-Mails',
+		'Offene Umfragen',
+		'Neueste Protokolle',
+		'Geburtstage'
+	];
+	// Rows on the big screen after the drag, each from left to right.
+	const after = [
+		...['Neueste Beschlüsse', 'Nächste Termine', 'Neueste Protokolle'],
+		...['Neueste E-Mails', 'Meine offenen Meldungen'],
+		...['Geburtstage', 'Offene Umfragen']
+	];
+
+	await edit(page);
+	const desktop = page.viewportSize()!;
+	await page.setViewportSize(phone);
+	await expect.poll(titles).toEqual(before);
+	await page.setViewportSize(desktop);
+	await expect.poll(() => position(page, 'Neueste Beschlüsse')).toBe('8,0');
+	await page.waitForTimeout(400); // GridStack animates items into place.
+
+	// Drag the top right widget to the top left; the others move over.
+	const saved = page.waitForResponse((r) => r.url().endsWith('/layout') && r.ok());
+	const from = await center(page, 'Neueste Beschlüsse');
+	const to = await center(page, 'Nächste Termine');
+	await drag(page, from, to, false);
+	await saved;
+	await expect.poll(() => position(page, 'Neueste Beschlüsse')).toBe('0,0');
+	await expect.poll(() => position(page, 'Nächste Termine')).toBe('4,0');
+	await expect.poll(() => position(page, 'Neueste Protokolle')).toBe('8,0');
+	await expect.poll(() => position(page, 'Neueste E-Mails')).toBe('0,6');
+	await expect.poll(() => position(page, 'Meine offenen Meldungen')).toBe('4,6');
+	await expect.poll(() => position(page, 'Geburtstage')).toBe('0,12');
+
+	await page.setViewportSize(phone);
+	await expect.poll(titles).toEqual(after);
+	await page.reload();
+	await expect.poll(titles).toEqual(after);
+});

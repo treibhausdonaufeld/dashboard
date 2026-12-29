@@ -7,6 +7,7 @@ import {
 	type LayoutRect,
 	type WidgetType
 } from '#lib/widgets/meta.ts';
+import { packRects } from './order';
 
 export const DEFAULT_WIDGETS: WidgetType[] = [
 	'nextcloud-calendar',
@@ -24,21 +25,9 @@ export function packLayouts(types: WidgetType[]): Record<Breakpoint, LayoutRect>
 		() => ({}) as Record<Breakpoint, LayoutRect>
 	);
 	for (const breakpoint of BREAKPOINTS) {
-		const columns = GRID_COLUMNS[breakpoint];
-		let x = 0;
-		let y = 0;
-		let rowHeight = 0;
-		types.forEach((type, index) => {
-			const c = WIDGETS[type].sizes[breakpoint];
-			const w = Math.min(c.w, columns);
-			if (x + w > columns) {
-				x = 0;
-				y += rowHeight;
-				rowHeight = 0;
-			}
-			result[index]![breakpoint] = { x, y, w, h: c.h };
-			x += w;
-			rowHeight = Math.max(rowHeight, c.h);
+		const sizes = types.map((type) => WIDGETS[type].sizes[breakpoint]);
+		packRects(sizes, GRID_COLUMNS[breakpoint]).forEach((rect, index) => {
+			result[index]![breakpoint] = rect;
 		});
 	}
 	return result;

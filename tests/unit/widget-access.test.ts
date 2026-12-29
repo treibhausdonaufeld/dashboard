@@ -4,7 +4,8 @@ import {
 	canUseWidget,
 	visibleDashboard
 } from '#lib/server/widgets/access.ts';
-import { testConfig } from '../helpers.ts';
+import { getDashboardView } from '#lib/server/db/repositories/dashboards.ts';
+import { makeUser, testConfig, testDb } from '../helpers.ts';
 
 describe('mail widget access', () => {
 	it('requires the group "Mail" by default and leaves other widgets alone', () => {
@@ -13,9 +14,35 @@ describe('mail widget access', () => {
 		expect(canUseWidget('nextcloud-mail', ['Mitglieder', 'Mail'])).toBe(true);
 		expect(canUseWidget('nextcloud-calendar', [])).toBe(true);
 		expect(availableWidgetTypes([])).not.toContain('nextcloud-mail');
-		const view = { id: 'd', widgets: [{ type: 'nextcloud-mail' }, { type: 'bot-decisions' }] };
-		expect(visibleDashboard(view, []).widgets).toEqual([{ type: 'bot-decisions' }]);
-		expect(visibleDashboard(view, ['Mail']).widgets).toHaveLength(2);
+	});
+
+	it('is left out, and small screens keep following what the big screen then shows', () => {
+		testConfig();
+		const db = testDb();
+		const { user, dashboardId } = makeUser(db, 'anna');
+		const view = getDashboardView(db, user.id, dashboardId);
+		const mobile = (v: typeof view) =>
+			[...v.widgets].sort((a, b) => a.layouts.mobile.y - b.layouts.mobile.y).map((w) => w.type);
+		expect(visibleDashboard(view, ['Mail'])).toEqual(view);
+		// Birthdays move up into the free spot on the left of the second row.
+		expect(mobile(visibleDashboard(view, []))).toEqual([
+			'nextcloud-calendar',
+			'meldesystem-issues',
+			'bot-decisions',
+			'nextcloud-birthdays',
+			'nextcloud-polls',
+			'bot-protocols'
+		]);
+		// An order chosen on the phone stays.
+		view.widgets[0]!.layouts.mobile.y = 100;
+		expect(mobile(visibleDashboard(view, []))).toEqual([
+			'meldesystem-issues',
+			'bot-decisions',
+			'nextcloud-polls',
+			'bot-protocols',
+			'nextcloud-birthdays',
+			'nextcloud-calendar'
+		]);
 	});
 
 	it('uses the groups from MAIL_WIDGET_GROUPS; empty means everyone', () => {

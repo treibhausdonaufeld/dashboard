@@ -114,16 +114,27 @@
 		}
 		if (bp === appliedBreakpoint) return;
 		appliedBreakpoint = bp;
+		applyLayout();
+	});
+
+	/** Shows the stored layout of the current breakpoint. */
+	export function applyLayout() {
+		if (!grid) return;
+		const bp = breakpoint;
 		applying = true;
 		grid.batchUpdate();
 		grid.column(GRID_COLUMNS[bp], 'none');
-		for (const el of grid.getGridItems()) {
+		const items = grid.getGridItems().flatMap((el) => {
 			const widget = widgets.find((w) => w.id === el.gridstackNode?.id);
-			if (widget) grid.update(el, { ...rectOf(widget, bp), ...constraints(widget, bp) });
-		}
+			return widget ? [{ el, widget, rect: rectOf(widget, bp) }] : [];
+		});
+		// Top to bottom, so that placing a widget only pushes ones that follow.
+		items.sort((a, b) => a.rect.y - b.rect.y || a.rect.x - b.rect.x);
+		for (const { el, widget, rect } of items)
+			grid.update(el, { ...rect, ...constraints(widget, bp) });
 		grid.batchUpdate(false);
 		applying = false;
-	});
+	}
 
 	$effect(() => {
 		// Read the prop before `grid?.`: while the library is still loading, the

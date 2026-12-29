@@ -16,6 +16,7 @@ import {
 	findSession,
 	sessionGroups
 } from '#lib/server/db/repositories/sessions.ts';
+import { alignExistingDashboards } from '#lib/server/db/repositories/dashboards.ts';
 import { loadCatalog, syncCatalog } from '#lib/server/db/repositories/tools.ts';
 import { log } from '#lib/server/log.ts';
 import { recordRequest } from '#lib/server/metrics.ts';
@@ -25,6 +26,8 @@ export const init: ServerInit = () => {
 	if (building) return;
 	const config = getConfig();
 	const db = initDatabase(config.databasePath);
+	const aligned = alignExistingDashboards(db);
+	if (aligned) log.info('dashboards.order_aligned', { dashboards: aligned });
 	syncCatalog(db, loadCatalog(config.toolsConfigPath, config.mailWidgetGroups));
 	const cleanup = () => {
 		try {

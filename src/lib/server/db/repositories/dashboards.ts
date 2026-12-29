@@ -9,6 +9,7 @@ import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import {
 	BREAKPOINTS,
+	GRID_COLUMNS,
 	isWidgetType,
 	type Breakpoint,
 	type LayoutRect,
@@ -16,6 +17,7 @@ import {
 	type WidgetType
 } from '#lib/widgets/meta.ts';
 import { DEFAULT_WIDGETS, packLayouts } from '../../widgets/defaults';
+import { packRects, readingOrder } from '../../widgets/order';
 import { normalizeSettings, readStoredSettings, validateLayout } from '../../widgets/schemas';
 import { WIDGETS } from '#lib/widgets/meta.ts';
 import type { Db } from '../client';
@@ -57,6 +59,9 @@ export const MAX_WIDGETS_PER_DASHBOARD = 40;
  */
 export const SHARED_OWNER_ID = 'shared-dashboard';
 
+/** Marks dashboards whose small screens follow the big screen (see alignExistingDashboards). */
+const ORDER_ALIGNED = '{"orderAligned":true}';
+
 /** Inserts a user's (or the shared) dashboard with the built-in widgets. */
 function insertDefaultDashboard(tx: Db, userId: string, name: string, now: number): string {
 	const dashboardId = randomUUID();
@@ -67,7 +72,7 @@ function insertDefaultDashboard(tx: Db, userId: string, name: string, now: numbe
 			name,
 			isDefault: true,
 			revision: 1,
-			settingsJson: '{}',
+			settingsJson: ORDER_ALIGNED,
 			createdAt: now,
 			updatedAt: now
 		})
@@ -450,7 +455,63 @@ export interface LayoutChange {
 	rect: LayoutRect;
 }
 
-/** Saves a batch of layout changes atomically with optimistic concurrency. */
+function desktopOrder(db: Db, dashboardId: string): string[] {
+	const rows = db
+		.select({ layout: widgetLayouts })
+		.from(widgetLayouts)
+		.innerJoin(widgets, eq(widgetLayouts.widgetId, widgets.id))
+		.where(and(eq(widgets.dashboardId, dashboardId), eq(widgetLayouts.breakpoint, 'desktop')))
+		.all();
+	return readingOrder(
+		rows.map(({ layout: { widgetId, x, y, w, h } }) => ({ id: widgetId, rect: { x, y, w, h } }))
+	);
+}
+
+/** Arranges the smaller screens in the given order; each widget keeps its size there. */
+function alignSmallScreens(db: Db, order: string[]): void {
+	if (!order.length) return;
+	const rows = db.select().from(widgetLayouts).where(inArray(widgetLayouts.widgetId, order)).all();
+	for (const breakpoint of BREAKPOINTS) {
+		if (breakpoint === 'desktop') continue;
+		const sizes = new Map(
+			rows.filter((r) => r.breakpoint === breakpoint).map((r) => [r.widgetId, r])
+		);
+		const ids = order.filter((id) => sizes.has(id));
+		packRects(
+			ids.map((id) => sizes.get(id)!),
+			GRID_COLUMNS[breakpoint]
+		).forEach((rect, index) => {
+			const widgetId = ids[index]!;
+			db.update(widgetLayouts)
+				.set(rect)
+				.where(and(eq(widgetLayouts.widgetId, widgetId), eq(widgetLayouts.breakpoint, breakpoint)))
+				.run();
+		});
+	}
+}
+
+/** Once per dashboard: small screens used to be arranged independently of the big one. */
+export function alignExistingDashboards(db: Db): number {
+	return db.transaction((tx) => {
+		const t = tx as unknown as Db;
+		const rows = t
+			.select({ id: dashboards.id })
+			.from(dashboards)
+			.where(eq(dashboards.settingsJson, '{}'))
+			.all();
+		for (const { id } of rows) {
+			alignSmallScreens(t, desktopOrder(t, id));
+			t.update(dashboards).set({ settingsJson: ORDER_ALIGNED }).where(eq(dashboards.id, id)).run();
+		}
+		return rows.length;
+	});
+}
+
+/**
+ * Saves a batch of layout changes atomically with optimistic concurrency.
+ * A new order on the big screen carries over to the smaller ones
+ * (`reordered`); changes made on a small screen stay there.
+ */
 export function saveLayout(
 	db: Db,
 	userId: string,
@@ -482,6 +543,7 @@ export function saveLayout(
 			if (problem) issues.push(`${change.widgetId}/${change.breakpoint}: ${problem}`);
 		}
 		if (issues.length) throw new ValidationError('Invalid layout', issues);
+		const before = desktopOrder(t, dashboardId);
 		for (const { widgetId, breakpoint, rect } of changes) {
 			t.insert(widgetLayouts)
 				.values({ widgetId, breakpoint, ...rect })
@@ -491,7 +553,10 @@ export function saveLayout(
 				})
 				.run();
 		}
-		return { revision: bump(t, dashboardId, now) };
+		const after = desktopOrder(t, dashboardId);
+		const reordered = after.some((id, index) => id !== before[index]);
+		if (reordered) alignSmallScreens(t, after);
+		return { revision: bump(t, dashboardId, now), reordered };
 	});
 }
 

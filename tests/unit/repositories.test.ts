@@ -7,6 +7,7 @@ import {
 	SHARED_OWNER_ID,
 	ValidationError,
 	addWidget,
+	alignExistingDashboards,
 	deleteWidget,
 	editOwnerId,
 	getCurrentDashboardId,
@@ -351,5 +352,69 @@ describe('tools', () => {
 		expect(sees(['Post', 'Vorstand'], ['Mail'])).toBe(false);
 		expect(sees(['Post', 'Vorstand'], ['Vorstand'])).toBe(true);
 		expect(sees([], [])).toBe(true);
+	});
+});
+
+describe('widget order across screen sizes', () => {
+	const order = (view: ReturnType<typeof getDashboardView>, bp: 'mobile' | 'tablet') =>
+		[...view.widgets]
+			.sort((a, b) => a.layouts[bp].y - b.layouts[bp].y || a.layouts[bp].x - b.layouts[bp].x)
+			.map((w) => w.type);
+
+	function setup() {
+		const db = testDb();
+		const { user, dashboardId } = makeUser(db, 'anna');
+		const view = () => getDashboardView(db, user.id, dashboardId);
+		const save = (breakpoint: 'mobile' | 'desktop', rects: [number, object][]) => {
+			const { widgets, revision } = view();
+			return saveLayout(
+				db,
+				user.id,
+				dashboardId,
+				revision,
+				rects.map(([index, rect]) => ({
+					widgetId: widgets[index]!.id,
+					breakpoint,
+					rect: { ...widgets[index]!.layouts[breakpoint], ...rect }
+				}))
+			);
+		};
+		return { db, view, save };
+	}
+
+	it('follows the big screen when its order changes and keeps the sizes', () => {
+		const { view, save } = setup();
+		const [first, second, third, ...others] = DEFAULT_WIDGETS;
+		expect(order(view(), 'mobile')).toEqual(DEFAULT_WIDGETS);
+		save('mobile', [[0, { h: 8 }]]);
+		// Swap the top left and the top right widget.
+		const { reordered } = save('desktop', [
+			[0, { x: 8 }],
+			[2, { x: 0 }]
+		]);
+		const expected = [third, second, first, ...others];
+		expect(order(view(), 'mobile')).toEqual(expected);
+		expect(order(view(), 'tablet')).toEqual(expected);
+		expect(view().widgets[0]!.layouts.mobile.h).toBe(8);
+		expect(reordered).toBe(true);
+	});
+
+	it('leaves small screens alone when the order on the big screen stays the same', () => {
+		const { view, save } = setup();
+		save('mobile', [[0, { y: 100 }]]);
+		const custom = order(view(), 'mobile');
+		expect(custom.at(-1)).toBe(DEFAULT_WIDGETS[0]);
+		expect(save('desktop', [[6, { h: 8 }]]).reordered).toBe(false);
+		expect(order(view(), 'mobile')).toEqual(custom);
+	});
+
+	it('aligns dashboards from before once', () => {
+		const { db, view, save } = setup();
+		save('mobile', [[0, { y: 100 }]]);
+		expect(alignExistingDashboards(db)).toBe(0);
+		db.$client.exec("UPDATE dashboards SET settings_json = '{}'");
+		expect(alignExistingDashboards(db)).toBe(1);
+		expect(order(view(), 'mobile')).toEqual(DEFAULT_WIDGETS);
+		expect(alignExistingDashboards(db)).toBe(0);
 	});
 });

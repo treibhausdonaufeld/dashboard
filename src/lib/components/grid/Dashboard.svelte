@@ -119,13 +119,19 @@
 		const changes = pendingLayout;
 		pendingLayout = [];
 		mutate(() =>
-			api<{ revision: number }>(`/api/v1/dashboards/${dashboard.id}/layout`, {
-				method: 'PUT',
-				body: { revision: dashboard.revision, changes }
+			api<{ revision: number; layouts: Record<string, Partial<WidgetInstance['layouts']>> }>(
+				`/api/v1/dashboards/${dashboard.id}/layout`,
+				{ method: 'PUT', body: { revision: dashboard.revision, changes } }
+			)
+		)
+			.then(({ layouts }) => {
+				// A new order on the big screen also rearranges the smaller ones.
+				for (const widget of dashboard.widgets) Object.assign(widget.layouts, layouts[widget.id]);
+				if (breakpoint !== 'desktop' && Object.keys(layouts).length) gridRef?.applyLayout();
 			})
-		).catch(() => {
-			if (!conflict) pendingLayout = mergeChanges(changes, pendingLayout);
-		});
+			.catch(() => {
+				if (!conflict) pendingLayout = mergeChanges(changes, pendingLayout);
+			});
 	}
 
 	async function reload() {
@@ -289,8 +295,8 @@
 			<Icon name="rotate-ccw" />Anordnung zurücksetzen
 		</button>
 		<span class="muted hint">
-			Ziehe Widgets am Griff oder nutze die Pfeiltasten. Die Anordnung wird pro Bildschirmgröße
-			gespeichert.
+			Ziehe Widgets am Griff oder nutze die Pfeiltasten. Die Reihenfolge am großen Bildschirm gilt
+			auch für kleinere; Änderungen am Handy oder Tablet gelten nur dort.
 		</span>
 	</div>
 {/if}

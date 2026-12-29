@@ -53,6 +53,10 @@ next page load. For everybody else the server refuses changes to it.
 
 - Widgets always load with the viewer's own account, so personal widgets
   (mail, issues, polls) show each member their own data.
+- The big screen sets the order of the widgets: left to right, then down.
+  Reordering there rearranges tablet and phone the same way. Changes made on
+  a tablet or phone only apply to that screen size, until the order on the
+  big screen changes again.
 - The mail widget and the Webmail link only exist for members of
   `MAIL_WIDGET_GROUPS` (default `Mail`, comma-separated, empty = everyone).
 - Calendars and address books an admin selects are matched to each member's
