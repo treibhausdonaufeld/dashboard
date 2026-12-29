@@ -53,3 +53,44 @@ test('mobile: install note offers the browser install dialog when available', as
 	await note.getByRole('button', { name: 'Installieren' }).click();
 	await expect(note).toBeHidden();
 });
+
+test('mobile: swiping on a widget body scrolls the page', async ({ page }) => {
+	await page.goto(`/auth/dev-login?user=swipe${Date.now()}`);
+	await expect(page.getByRole('region', { name: 'Neueste Beschlüsse' })).toBeVisible();
+	await expect(page.locator('.widget[aria-busy="true"]')).toHaveCount(0);
+	const cdp = await page.context().newCDPSession(page);
+
+	async function swipeUpOnEveryWidget() {
+		const bodies = page.locator('.widget .content');
+		// The last widgets sit at the page end, where there is nothing left to scroll.
+		const count = (await bodies.count()) - 2;
+		expect(count).toBeGreaterThan(0);
+		for (let i = 0; i < count; i++) {
+			const start = await bodies.nth(i).evaluate((el) => {
+				el.scrollIntoView({ block: 'center', behavior: 'instant' });
+				el.scrollTop = el.scrollHeight;
+				const r = el.getBoundingClientRect();
+				return { x: r.x + r.width / 2, y: r.y + r.height / 2, scrollY: window.scrollY };
+			});
+			const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) =>
+				cdp.send('Input.dispatchTouchEvent', {
+					type,
+					touchPoints: y === undefined ? [] : [{ x: start.x, y }]
+				});
+			await touch('touchStart', start.y);
+			for (let step = 1; step <= 10; step++) {
+				await touch('touchMove', start.y - step * 15);
+				await page.waitForTimeout(16);
+			}
+			await touch('touchEnd');
+			await expect
+				.poll(() => page.evaluate(() => window.scrollY), { message: `widget ${i}` })
+				.toBeGreaterThan(start.scrollY + 50);
+		}
+	}
+
+	await swipeUpOnEveryWidget();
+	await page.locator('.actions button[aria-pressed]').click();
+	await expect(page.locator('.widget.editing').first()).toBeVisible();
+	await swipeUpOnEveryWidget();
+});
