@@ -1,13 +1,40 @@
 {
 	"tools": [
 		{
-			"slug": "nextcloud",
-			"name": "Nextcloud / Wir",
-			"url": "https://wir.treibhausdonaufeld.at",
+			"slug": "nextcloud-files",
+			"name": "Nextcloud-Dateien",
+			"url": "https://wir.treibhausdonaufeld.at/apps/files/files",
 			"category": "member",
-			"icon": "cloud",
-			"description": "Dateien, Kalender, Kontakte und Groupware",
+			"icon": "folder",
+			"description": "Gemeinsame und eigene Dateien",
 			"default_sort_order": 10
+		},
+		{
+			"slug": "nextcloud-deck",
+			"name": "Nextcloud-Deck",
+			"url": "https://wir.treibhausdonaufeld.at/apps/deck/upcoming",
+			"category": "member",
+			"icon": "square-kanban",
+			"description": "Aufgaben und anstehende Karten",
+			"default_sort_order": 12
+		},
+		{
+			"slug": "nextcloud-calendar",
+			"name": "Kalender",
+			"url": "https://wir.treibhausdonaufeld.at/apps/calendar/dayGridMonth/now",
+			"category": "member",
+			"icon": "calendar",
+			"description": "Termine in der Monatsansicht",
+			"default_sort_order": 14
+		},
+		{
+			"slug": "nextcloud-collectives",
+			"name": "Collectives",
+			"url": "https://wir.treibhausdonaufeld.at/apps/collectives/Treibhausdonaufeld-1",
+			"category": "member",
+			"icon": "book-open",
+			"description": "Gemeinsames Wiki",
+			"default_sort_order": 16
 		},
 		{
 			"slug": "element",
@@ -17,24 +44,6 @@
 			"icon": "message-circle",
 			"description": "Matrix-Chat mit Anmeldung über authentik",
 			"default_sort_order": 20
-		},
-		{
-			"slug": "fluffychat",
-			"name": "FluffyChat",
-			"url": "https://fluffy.treibhausdonaufeld.at",
-			"category": "member",
-			"icon": "message-square",
-			"description": "Alternativer Matrix-Client",
-			"default_visible": false,
-			"default_sort_order": 25
-		},
-		{
-			"slug": "immich",
-			"name": "Fotos (Immich)",
-			"url": "https://pics.treibhausdonaufeld.at",
-			"category": "member",
-			"icon": "image",
-			"default_sort_order": 30
 		},
 		{
 			"slug": "sharebubble",
@@ -71,16 +80,35 @@
 			"description": "Foodcoop-Bestellungen",
 			"default_sort_order": 70
 		},
-
 		{
-			"slug": "log",
-			"name": "Log / Organisation",
-			"url": "https://log.treibhausdonaufeld.at",
+			"slug": "logbook",
+			"name": "Logbuch",
+			"url": "https://log.treibhausdonaufeld.at/logbook",
 			"category": "organization",
-			"icon": "network",
-			"description": "Gruppen, Protokolle und Beschlüsse",
+			"icon": "gavel",
+			"description": "Beschlüsse",
 			"required_authentik_group": ["Mitglieder", "Vorstand", "admin"],
 			"default_sort_order": 110
+		},
+		{
+			"slug": "protocols",
+			"name": "Protokolle",
+			"url": "https://log.treibhausdonaufeld.at/protocols",
+			"category": "organization",
+			"icon": "file-text",
+			"description": "Protokolle der Treffen",
+			"required_authentik_group": ["Mitglieder", "Vorstand", "admin"],
+			"default_sort_order": 112
+		},
+		{
+			"slug": "members",
+			"name": "Mitglieder",
+			"url": "https://log.treibhausdonaufeld.at/members",
+			"category": "organization",
+			"icon": "users",
+			"description": "Mitglieder und ihre Gruppen",
+			"required_authentik_group": ["Mitglieder", "Vorstand", "admin"],
+			"default_sort_order": 114
 		},
 		{
 			"slug": "vikunja",
@@ -92,24 +120,15 @@
 			"default_sort_order": 120
 		},
 		{
-			"slug": "moneyflow",
-			"name": "Moneyflow",
-			"url": "https://moneyflow.treibhausdonaufeld.at",
-			"category": "organization",
-			"icon": "wallet",
-			"required_authentik_group": ["Mitglieder", "UG Buchhaltung", "Vorstand", "admin"],
-			"default_sort_order": 130
-		},
-		{
 			"slug": "bank",
 			"name": "Bank",
 			"url": "https://bank.treibhausdonaufeld.at",
 			"category": "organization",
 			"icon": "landmark",
 			"required_authentik_group": ["Mitglieder", "UG Buchhaltung", "Vorstand"],
+			"default_visible": false,
 			"default_sort_order": 140
 		},
-
 		{
 			"slug": "website",
 			"name": "Website",
@@ -117,24 +136,6 @@
 			"category": "information",
 			"icon": "globe",
 			"default_sort_order": 210
-		},
-		{
-			"slug": "bonfire",
-			"name": "Bonfire Social",
-			"url": "https://social.treibhausdonaufeld.at",
-			"category": "information",
-			"icon": "flame",
-			"default_visible": false,
-			"default_sort_order": 220
-		},
-		{
-			"slug": "element-call",
-			"name": "Element Call",
-			"url": "https://call.treibhausdonaufeld.at",
-			"category": "information",
-			"icon": "video",
-			"default_visible": false,
-			"default_sort_order": 230
 		},
 		{
 			"slug": "rocketchat-archive",
@@ -145,7 +146,6 @@
 			"default_visible": false,
 			"default_sort_order": 240
 		},
-
 		{
 			"slug": "listmonk",
 			"name": "Listmonk",

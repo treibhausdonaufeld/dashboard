@@ -7,19 +7,15 @@
 	import WrenchIcon from '@lucide/svelte/icons/wrench';
 	import MailIcon from '@lucide/svelte/icons/mail';
 	import VoteIcon from '@lucide/svelte/icons/vote';
-	import CloudIcon from '@lucide/svelte/icons/cloud';
+	import FolderIcon from '@lucide/svelte/icons/folder';
 	import MessageCircleIcon from '@lucide/svelte/icons/message-circle';
-	import MessageSquareIcon from '@lucide/svelte/icons/message-square';
-	import ImageIcon from '@lucide/svelte/icons/image';
+	import SquareKanbanIcon from '@lucide/svelte/icons/square-kanban';
+	import BookOpenIcon from '@lucide/svelte/icons/book-open';
 	import ShareTwoIcon from '@lucide/svelte/icons/share-2';
 	import ShoppingBasketIcon from '@lucide/svelte/icons/shopping-basket';
-	import NetworkIcon from '@lucide/svelte/icons/network';
 	import ListChecksIcon from '@lucide/svelte/icons/list-checks';
-	import WalletIcon from '@lucide/svelte/icons/wallet';
 	import LandmarkIcon from '@lucide/svelte/icons/landmark';
 	import GlobeIcon from '@lucide/svelte/icons/globe';
-	import FlameIcon from '@lucide/svelte/icons/flame';
-	import VideoIcon from '@lucide/svelte/icons/video';
 	import ArchiveIcon from '@lucide/svelte/icons/archive';
 	import SendIcon from '@lucide/svelte/icons/send';
 	import UserCogIcon from '@lucide/svelte/icons/user-cog';
@@ -67,19 +63,15 @@
 		wrench: WrenchIcon,
 		mail: MailIcon,
 		vote: VoteIcon,
-		cloud: CloudIcon,
+		folder: FolderIcon,
 		'message-circle': MessageCircleIcon,
-		'message-square': MessageSquareIcon,
-		image: ImageIcon,
+		'square-kanban': SquareKanbanIcon,
+		'book-open': BookOpenIcon,
 		'share-2': ShareTwoIcon,
 		'shopping-basket': ShoppingBasketIcon,
-		network: NetworkIcon,
 		'list-checks': ListChecksIcon,
-		wallet: WalletIcon,
 		landmark: LandmarkIcon,
 		globe: GlobeIcon,
-		flame: FlameIcon,
-		video: VideoIcon,
 		archive: ArchiveIcon,
 		send: SendIcon,
 		'user-cog': UserCogIcon,

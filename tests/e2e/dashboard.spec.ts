@@ -187,13 +187,14 @@ test('tools can be hidden and group-restricted tools stay hidden', async ({ page
 	await login(page);
 	const nav = page.getByRole('navigation', { name: /Werkzeuge/ });
 	await expect(nav.getByRole('link', { name: /Vikunja/ })).toHaveCount(0);
-	await expect(nav.getByRole('link', { name: /Bank/ })).toBeVisible();
+	await expect(nav.getByRole('link', { name: /Protokolle/ })).toBeVisible();
+	// Available, but not selected by default.
+	await expect(nav.getByRole('link', { name: /Bank/ })).toHaveCount(0);
 	await expect(nav.getByRole('link', { name: /Foodsoft/ })).toBeVisible();
 	await page.getByRole('button', { name: 'Werkzeuge anpassen' }).click();
-	await page
-		.getByRole('dialog', { name: 'Werkzeuge anpassen' })
-		.getByRole('checkbox', { name: 'Foodsoft' })
-		.uncheck();
+	const dialog = page.getByRole('dialog', { name: 'Werkzeuge anpassen' });
+	await expect(dialog.getByRole('checkbox', { name: 'Bank' })).not.toBeChecked();
+	await dialog.getByRole('checkbox', { name: 'Foodsoft' }).uncheck();
 	await page.keyboard.press('Escape');
 	await expect(nav.getByRole('link', { name: /Foodsoft/ })).toHaveCount(0);
 	await page.reload();

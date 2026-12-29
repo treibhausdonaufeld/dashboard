@@ -10,7 +10,9 @@ test('mobile: drawer navigation and one-column widgets', async ({ page }) => {
 	for (const width of boxes) expect(width).toBeGreaterThan(viewport * 0.85);
 	await page.getByRole('button', { name: 'Navigation öffnen' }).click();
 	await expect(
-		page.getByRole('dialog', { name: 'Navigation' }).getByRole('link', { name: /Nextcloud/ })
+		page
+			.getByRole('dialog', { name: 'Navigation' })
+			.getByRole('link', { name: /Nextcloud-Dateien/ })
 	).toBeVisible();
 	await page.getByRole('button', { name: 'Navigation schließen' }).click();
 	await expect(page.getByRole('dialog', { name: 'Navigation' })).toBeHidden();
