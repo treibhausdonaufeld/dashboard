@@ -27,6 +27,10 @@
 
 	let container: HTMLDivElement | undefined = $state();
 	let grid: GridStack | null = null;
+	let lib: {
+		DDTouch: typeof import('gridstack/dist/dd-touch').DDTouch;
+		Utils: typeof import('gridstack').Utils;
+	} | null = null;
 	let applying = false;
 
 	function constraints(widget: WidgetInstance, bp: Breakpoint) {
@@ -57,39 +61,42 @@
 
 	onMount(() => {
 		let disposed = false;
-		void import('gridstack').then(({ GridStack }) => {
-			if (disposed || !container) return;
-			const instance = GridStack.init(
-				{
-					column: GRID_COLUMNS[breakpoint],
-					cellHeight: 64,
-					margin: 8,
-					mode: 'top',
-					animate: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-					staticGrid: !editing,
-					handle: '.handle',
-					alwaysShowResizeHandle: 'mobile',
-					resizable: { handles: 'se' }
-				},
-				container
-			);
-			if (!instance) return;
-			grid = instance;
-			instance.on('change', (_event: Event, nodes: GridStackNode[]) => {
-				if (applying) return;
-				const changes = nodes
-					.filter(
-						(n) =>
-							n.id &&
-							n.x !== undefined &&
-							n.y !== undefined &&
-							n.w !== undefined &&
-							n.h !== undefined
-					)
-					.map((n) => ({ widgetId: String(n.id), rect: { x: n.x!, y: n.y!, w: n.w!, h: n.h! } }));
-				if (changes.length) onLayoutChange(changes);
-			});
-		});
+		void Promise.all([import('gridstack'), import('gridstack/dist/dd-touch')]).then(
+			([{ GridStack, Utils }, { DDTouch }]) => {
+				if (disposed || !container) return;
+				lib = { DDTouch, Utils };
+				const instance = GridStack.init(
+					{
+						column: GRID_COLUMNS[breakpoint],
+						cellHeight: 64,
+						margin: 8,
+						mode: 'top',
+						animate: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+						staticGrid: !editing,
+						handle: '.handle',
+						alwaysShowResizeHandle: 'mobile',
+						resizable: { handles: 'se' }
+					},
+					container
+				);
+				if (!instance) return;
+				grid = instance;
+				instance.on('change', (_event: Event, nodes: GridStackNode[]) => {
+					if (applying) return;
+					const changes = nodes
+						.filter(
+							(n) =>
+								n.id &&
+								n.x !== undefined &&
+								n.y !== undefined &&
+								n.w !== undefined &&
+								n.h !== undefined
+						)
+						.map((n) => ({ widgetId: String(n.id), rect: { x: n.x!, y: n.y!, w: n.w!, h: n.h! } }));
+					if (changes.length) onLayoutChange(changes);
+				});
+			}
+		);
 		return () => {
 			disposed = true;
 			grid?.destroy(false);
@@ -119,8 +126,24 @@
 	});
 
 	$effect(() => {
-		grid?.setStatic(!editing);
+		// Read the prop before `grid?.`: while the library is still loading, the
+		// short circuit would skip it and the effect would never run again.
+		const locked = !editing;
+		grid?.setStatic(locked);
 	});
+
+	/**
+	 * GridStack waits for a long press before a touch drag, so that swipes on a
+	 * widget scroll the page. Grips have no other purpose (and `touch-action:
+	 * none`), so start right away; GridStack skips touches marked as handled.
+	 */
+	function startTouchDrag(event: TouchEvent) {
+		const touch = event.touches[0];
+		if (!editing || !lib || !touch || event.touches.length > 1 || lib.DDTouch.touchHandled) return;
+		if (!(event.target as Element).closest('.handle, .ui-resizable-handle')) return;
+		lib.DDTouch.touchHandled = true;
+		lib.Utils.simulateMouseEvent(touch, 'mousedown');
+	}
 
 	/** Moves/resizes a widget from the keyboard (arrow keys, Shift = resize). */
 	export function nudge(widgetId: string, dx: number, dy: number, resize: boolean) {
@@ -141,7 +164,7 @@
 	}
 </script>
 
-<div class="grid-stack" bind:this={container}>
+<div class="grid-stack" bind:this={container} ontouchstartcapture={startTouchDrag}>
 	{#each widgets as widget, index (widget.id)}
 		{@const rect = rectOf(widget, breakpoint)}
 		{@const c = constraints(widget, breakpoint)}
@@ -184,5 +207,6 @@
 		height: 22px;
 		right: 4px;
 		bottom: 4px;
+		touch-action: none;
 	}
 </style>

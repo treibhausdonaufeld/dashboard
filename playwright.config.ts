@@ -21,7 +21,11 @@ export default defineConfig({
 			use: { ...devices['Desktop Chrome'], launchOptions },
 			testIgnore: /mobile\.spec\.ts/
 		},
-		{ name: 'mobile', use: { ...devices['Pixel 7'], launchOptions }, testMatch: /mobile\.spec\.ts/ }
+		{
+			name: 'mobile',
+			use: { ...devices['Pixel 7'], launchOptions },
+			testMatch: /(mobile|drag)\.spec\.ts/
+		}
 	],
 	webServer: [
 		{ command: 'node tests/e2e/mock-upstreams.mjs', port: 3999, reuseExistingServer: false },

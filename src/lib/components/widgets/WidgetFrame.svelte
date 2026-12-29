@@ -330,6 +330,10 @@
 	.handle {
 		cursor: grab;
 		margin-left: -6px;
+		/* Dragging the grip must not scroll the page, select text or open a menu. */
+		touch-action: none;
+		user-select: none;
+		-webkit-touch-callout: none;
 	}
 	.danger {
 		color: var(--err);
