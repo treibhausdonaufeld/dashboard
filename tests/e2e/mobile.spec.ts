@@ -90,7 +90,10 @@ test('mobile: swiping on a widget body scrolls the page', async ({ page }) => {
 	}
 
 	await swipeUpOnEveryWidget();
-	await page.locator('.actions button[aria-pressed]').click();
+	await page.getByLabel(/Benutzermenü/).click();
+	await page.getByRole('radio', { name: /^Mein Dashboard/ }).check();
+	await expect(page.getByRole('heading', { name: 'Mein Dashboard', level: 1 })).toBeVisible();
+	await page.getByRole('button', { name: 'Dashboard bearbeiten' }).click();
 	await expect(page.locator('.widget.editing').first()).toBeVisible();
 	await swipeUpOnEveryWidget();
 });
