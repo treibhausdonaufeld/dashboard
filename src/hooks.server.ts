@@ -51,7 +51,11 @@ function securityHeaders(response: Response, path: string): void {
 	const config = getConfig();
 	const headers = response.headers;
 	const ancestors = ["'self'", ...config.embedAncestors].join(' ');
-	const csp = headers.get('content-security-policy');
+	let csp = headers.get('content-security-policy');
+	// Browsers apply form-action to redirects too, and the logout form is
+	// redirected to the identity provider's end-session endpoint.
+	if (csp && URL.canParse(config.oidc.issuer))
+		csp = csp.replace("form-action 'self'", `$& ${new URL(config.oidc.issuer).origin}`);
 	headers.set(
 		'content-security-policy',
 		csp

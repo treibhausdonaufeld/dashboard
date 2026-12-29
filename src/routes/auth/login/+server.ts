@@ -32,5 +32,6 @@ export const GET: RequestHandler = async ({ url, locals }) => {
 		returnTo,
 		embedContext: url.searchParams.get('embed') === 'nextcloud' ? 'nextcloud' : null
 	});
-	redirect(303, started.url.href);
+	// The identity provider is another origin, which SvelteKit only allows explicitly.
+	redirect(303, started.url, { external: true });
 };

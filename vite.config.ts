@@ -26,6 +26,7 @@ export default defineConfig({
 					'manifest-src': ['self'],
 					'worker-src': ['self'],
 					'base-uri': ['self'],
+					// The OIDC issuer's origin is added at runtime in hooks.server.ts.
 					'form-action': ['self'],
 					'object-src': ['none']
 					// frame-ancestors is appended at runtime in hooks.server.ts from

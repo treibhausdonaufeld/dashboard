@@ -39,5 +39,8 @@ export const POST: RequestHandler = async ({ request, cookies, locals }) => {
 	forgetSessionTokens(locals.session.id);
 	forgetUserCaches(locals.user.id);
 	clearSessionCookie(cookies);
-	redirect(303, (await endSessionUrl(idToken)) ?? '/auth/logged-out');
+	const providerLogout = await endSessionUrl(idToken);
+	// The identity provider is another origin, which SvelteKit only allows explicitly.
+	if (providerLogout) redirect(303, providerLogout, { external: true });
+	redirect(303, '/auth/logged-out');
 };
