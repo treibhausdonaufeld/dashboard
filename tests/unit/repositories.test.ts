@@ -28,6 +28,7 @@ import {
 	findSession
 } from '#lib/server/db/repositories/sessions.ts';
 import {
+	loadCatalog,
 	syncCatalog,
 	toolEntrySchema,
 	toolsForUser,
@@ -336,5 +337,19 @@ describe('tools', () => {
 			]
 		);
 		expect(after.map((t) => [t.slug, t.hidden])).toEqual([['nextcloud', true]]);
+	});
+
+	it('shows Webmail to the same groups as the mail widget', () => {
+		const db = testDb();
+		const { user } = makeUser(db, 'anna');
+		const sees = (mailGroups: string[], groups: string[]) => {
+			syncCatalog(db, loadCatalog('config/tools.json', mailGroups));
+			return toolsForUser(db, user.id, groups).some((t) => t.slug === 'webmail');
+		};
+		expect(sees(['Mail'], ['Mitglieder'])).toBe(false);
+		expect(sees(['Mail'], ['Mail'])).toBe(true);
+		expect(sees(['Post', 'Vorstand'], ['Mail'])).toBe(false);
+		expect(sees(['Post', 'Vorstand'], ['Vorstand'])).toBe(true);
+		expect(sees([], [])).toBe(true);
 	});
 });

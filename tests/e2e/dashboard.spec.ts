@@ -237,7 +237,8 @@ test('locale and timezone can be changed from the user menu', async ({ page }) =
 	await expect(page.getByLabel('Zeitzone')).toHaveValue('UTC');
 });
 
-test('the mail widget only exists for members of the mail group', async ({ page }) => {
+test('the mail widget and Webmail only exist for members of the mail group', async ({ page }) => {
+	const webmail = page.getByRole('link', { name: /Webmail/ });
 	const mail = page.getByRole('region', { name: 'Neueste E-Mails' });
 	const option = page
 		.getByRole('dialog', { name: 'Widget hinzufügen' })
@@ -251,6 +252,7 @@ test('the mail widget only exists for members of the mail group', async ({ page 
 
 	await login(page, 'Mitglieder,Mail');
 	await expect(mail).toBeVisible();
+	await expect(webmail).toBeVisible();
 	const id = await page.evaluate(async () => {
 		const { dashboard } = await (await fetch('/api/v1/bootstrap')).json();
 		return dashboard.widgets.find((w: { type: string }) => w.type === 'nextcloud-mail').id;
@@ -261,6 +263,7 @@ test('the mail widget only exists for members of the mail group', async ({ page 
 	await login(page, 'Mitglieder');
 	await expect(page.getByRole('region', { name: 'Neueste Beschlüsse' })).toBeVisible();
 	await expect(mail).toHaveCount(0);
+	await expect(webmail).toHaveCount(0);
 	const result = await page.evaluate(async (widgetId) => {
 		const { csrfToken, dashboard, widgetCatalog } = await (await fetch('/api/v1/bootstrap')).json();
 		const types = [...dashboard.widgets, ...widgetCatalog].map((w: { type: string }) => w.type);

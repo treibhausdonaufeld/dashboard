@@ -71,7 +71,7 @@ const schema = z
 		BOT_PUBLIC_URL: httpsUrl('https://log.treibhausdonaufeld.at'),
 		BOT_API_TOKEN: z.string().default(''),
 
-		/** Groups that get the mail widget; empty = everyone. */
+		/** Groups that get the mail widget and the Webmail link; empty = everyone. */
 		MAIL_WIDGET_GROUPS: z.string().default('Mail'),
 
 		EMBED_ALLOWED_ANCESTORS: z.string().default('https://wir.treibhausdonaufeld.at'),

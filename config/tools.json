@@ -69,6 +69,7 @@
 			"url": "https://webmail.treibhausdonaufeld.at",
 			"category": "member",
 			"icon": "mail",
+			"mail_groups_only": true,
 			"default_sort_order": 60
 		},
 		{

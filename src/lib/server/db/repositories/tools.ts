@@ -21,6 +21,8 @@ export const toolEntrySchema = z.object({
 	required_authentik_group: z
 		.union([z.string().min(1), z.array(z.string().min(1)).min(1)])
 		.optional(),
+	/** Same groups as the mail widget (MAIL_WIDGET_GROUPS) instead of a fixed list. */
+	mail_groups_only: z.boolean().optional(),
 	default_visible: z.boolean().default(true),
 	default_sort_order: z.number().int(),
 	enabled: z.boolean().default(true)
@@ -38,8 +40,14 @@ export const toolCatalogSchema = z
 
 export type ToolEntry = z.output<typeof toolEntrySchema>;
 
-export function loadCatalog(path: string): ToolEntry[] {
-	return toolCatalogSchema.parse(JSON.parse(readFileSync(path, 'utf8'))).tools;
+/** Reads the catalog; `mailGroups` applies to `mail_groups_only` tools (empty = everyone). */
+export function loadCatalog(path: string, mailGroups: string[]): ToolEntry[] {
+	const { tools } = toolCatalogSchema.parse(JSON.parse(readFileSync(path, 'utf8')));
+	return tools.map((tool) =>
+		tool.mail_groups_only
+			? { ...tool, required_authentik_group: mailGroups.length ? mailGroups : undefined }
+			: tool
+	);
 }
 
 function groupField(entry: ToolEntry): string | null {

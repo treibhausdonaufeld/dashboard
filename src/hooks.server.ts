@@ -25,7 +25,7 @@ export const init: ServerInit = () => {
 	if (building) return;
 	const config = getConfig();
 	const db = initDatabase(config.databasePath);
-	syncCatalog(db, loadCatalog(config.toolsConfigPath));
+	syncCatalog(db, loadCatalog(config.toolsConfigPath, config.mailWidgetGroups));
 	const cleanup = () => {
 		try {
 			const removed = cleanupExpired(getDb());
