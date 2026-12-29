@@ -6,13 +6,20 @@
 	import { announce, ui } from '#lib/client/ui.svelte.ts';
 	import { applyUpdate, swState } from '#lib/client/sw.svelte.ts';
 	import Icon from '#lib/components/ui/Icon.svelte';
+	import InstallNote from './InstallNote.svelte';
 	import Sidebar from './Sidebar.svelte';
 	import ToolsDialog from './ToolsDialog.svelte';
 
 	type Theme = 'system' | 'light' | 'dark';
 	interface Data {
 		user: { displayName: string; username: string | null };
-		preferences: { theme: Theme; sidebarCollapsed: boolean; locale: string; timezone: string };
+		preferences: {
+			theme: Theme;
+			sidebarCollapsed: boolean;
+			installNoteDismissed: boolean;
+			locale: string;
+			timezone: string;
+		};
 		tools: {
 			slug: string;
 			name: string;
@@ -39,7 +46,10 @@
 	let toolsDialog: ToolsDialog | undefined = $state();
 	let installEvent = $state<(Event & { prompt: () => Promise<void> }) | null>(null);
 	let isIos = $state(false);
+	let isMobile = $state(false);
 	let standalone = $state(false);
+	// svelte-ignore state_referenced_locally
+	let installNoteDismissed = $state(data.preferences.installNoteDismissed);
 
 	onMount(() => {
 		const onPrompt = (event: Event) => {
@@ -47,10 +57,18 @@
 			installEvent = event as Event & { prompt: () => Promise<void> };
 		};
 		window.addEventListener('beforeinstallprompt', onPrompt);
-		isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+		window.addEventListener('appinstalled', dismissInstallNote);
+		// iPadOS reports itself as a Mac; only the touch screen gives it away.
+		isIos =
+			/iphone|ipad|ipod/i.test(navigator.userAgent) ||
+			(/macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+		isMobile = isIos || /android/i.test(navigator.userAgent);
 		standalone = window.matchMedia('(display-mode: standalone)').matches;
 		browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-		return () => window.removeEventListener('beforeinstallprompt', onPrompt);
+		return () => {
+			window.removeEventListener('beforeinstallprompt', onPrompt);
+			window.removeEventListener('appinstalled', dismissInstallNote);
+		};
 	});
 
 	async function toggleCollapsed() {
@@ -110,6 +128,16 @@
 	async function install() {
 		await installEvent?.prompt();
 		installEvent = null;
+	}
+
+	/** Stored per user, so the note stays away on every device and after clearing browser data. */
+	async function dismissInstallNote() {
+		if (installNoteDismissed) return;
+		installNoteDismissed = true;
+		await api('/api/v1/me/preferences', {
+			method: 'PATCH',
+			body: { installNoteDismissed: true }
+		}).catch(() => undefined);
 	}
 
 	const currentTheme = $derived(THEMES.find((t) => t.value === theme) ?? THEMES[0]!);
@@ -277,6 +305,18 @@
 				<span>Eine neue Version des Dashboards ist verfügbar.</span>
 				<button type="button" class="btn" onclick={applyUpdate}>Neu laden</button>
 			</div>
+		{/if}
+
+		{#if isMobile && !standalone && !data.embed && !installNoteDismissed}
+			<InstallNote
+				{isIos}
+				onInstall={installEvent ? install : undefined}
+				onDismiss={() => {
+					void dismissInstallNote();
+					// The focused button disappears with the note.
+					document.getElementById('main')?.focus({ preventScroll: true });
+				}}
+			/>
 		{/if}
 
 		<main id="main" tabindex="-1">
