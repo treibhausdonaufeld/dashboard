@@ -1,0 +1,1 @@
+ALTER TABLE `user_preferences` ADD `install_note_dismissed` integer DEFAULT false NOT NULL;

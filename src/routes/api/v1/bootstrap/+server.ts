@@ -15,7 +15,8 @@ export const GET = handler((event) => {
 			theme: prefs?.theme ?? 'system',
 			locale: prefs?.locale ?? 'de-AT',
 			timezone: prefs?.timezone ?? 'Europe/Vienna',
-			sidebarCollapsed: prefs?.sidebarCollapsed ?? false
+			sidebarCollapsed: prefs?.sidebarCollapsed ?? false,
+			installNoteDismissed: prefs?.installNoteDismissed ?? false
 		},
 		csrfToken: session.csrfToken,
 		dashboard: getDashboardView(db, user.id, getDefaultDashboardId(db, user.id)),

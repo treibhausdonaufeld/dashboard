@@ -39,6 +39,9 @@ export const userPreferences = sqliteTable(
 		locale: text('locale').notNull().default('de-AT'),
 		timezone: text('timezone').notNull().default('Europe/Vienna'),
 		sidebarCollapsed: integer('sidebar_collapsed', { mode: 'boolean' }).notNull().default(false),
+		installNoteDismissed: integer('install_note_dismissed', { mode: 'boolean' })
+			.notNull()
+			.default(false),
 		defaultDashboardId: text('default_dashboard_id'),
 		updatedAt: integer('updated_at').notNull()
 	},

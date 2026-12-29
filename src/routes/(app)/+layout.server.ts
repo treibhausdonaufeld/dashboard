@@ -29,7 +29,8 @@ export const load: LayoutServerLoad = ({ locals, cookies, url }) => {
 			theme: (prefs?.theme ?? 'system') as 'system' | 'light' | 'dark',
 			locale: prefs?.locale ?? 'de-AT',
 			timezone: prefs?.timezone ?? 'Europe/Vienna',
-			sidebarCollapsed: prefs?.sidebarCollapsed ?? false
+			sidebarCollapsed: prefs?.sidebarCollapsed ?? false,
+			installNoteDismissed: prefs?.installNoteDismissed ?? false
 		},
 		tools: toolsForUser(db, user.id, user.groups),
 		csrfToken: locals.session!.csrfToken,
