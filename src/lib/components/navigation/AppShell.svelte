@@ -48,10 +48,13 @@
 	let isIos = $state(false);
 	let isMobile = $state(false);
 	let standalone = $state(false);
+	/** Changes made before hydration would be lost, so the region selects start disabled. */
+	let hydrated = $state(false);
 	// svelte-ignore state_referenced_locally
 	let installNoteDismissed = $state(data.preferences.installNoteDismissed);
 
 	onMount(() => {
+		hydrated = true;
 		const onPrompt = (event: Event) => {
 			event.preventDefault();
 			installEvent = event as Event & { prompt: () => Promise<void> };
@@ -268,6 +271,7 @@
 								<span>Sprache und Datumsformat</span>
 								<select
 									value={data.preferences.locale}
+									disabled={!hydrated}
 									onchange={(e) => setRegion({ locale: e.currentTarget.value })}
 								>
 									{#each LOCALES as l (l.value)}<option value={l.value}>{l.label}</option>{/each}
@@ -277,6 +281,7 @@
 								<span>Zeitzone</span>
 								<select
 									value={data.preferences.timezone}
+									disabled={!hydrated}
 									onchange={(e) => setRegion({ timezone: e.currentTarget.value })}
 								>
 									{#each timezones as tz (tz)}<option value={tz}>{tz}</option>{/each}

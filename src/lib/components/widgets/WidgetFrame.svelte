@@ -48,13 +48,13 @@
 			return;
 		}
 		controller?.abort();
-		controller = new AbortController();
+		const current = (controller = new AbortController());
 		refreshing = true;
 		try {
 			response = await api<WidgetDataResponse>(
 				`/api/v1/widgets/${widget.id}/data${force ? '?force=1' : ''}`,
 				{
-					signal: controller.signal
+					signal: current.signal
 				}
 			);
 			requestError = null;
@@ -69,9 +69,12 @@
 			if ((error as Error).name === 'AbortError') return;
 			requestError = error instanceof ApiError ? error.message : 'Keine Verbindung zum Dashboard.';
 		} finally {
-			loading = false;
-			refreshing = false;
-			loadingFirst = false;
+			// An aborted load was replaced by a newer one, which owns this state now.
+			if (controller === current) {
+				loading = false;
+				refreshing = false;
+				loadingFirst = false;
+			}
 		}
 	}
 
