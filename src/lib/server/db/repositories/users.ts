@@ -58,7 +58,10 @@ export function getPreferences(db: Db, userId: string): PreferencesRow | undefin
 }
 
 export type PreferencesPatch = Partial<
-	Pick<PreferencesRow, 'theme' | 'locale' | 'timezone' | 'sidebarCollapsed'>
+	Pick<
+		PreferencesRow,
+		'theme' | 'locale' | 'timezone' | 'sidebarCollapsed' | 'installNoteDismissed'
+	>
 >;
 
 export function updatePreferences(

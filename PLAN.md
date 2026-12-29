@@ -1131,6 +1131,7 @@ theme                TEXT NOT NULL DEFAULT 'system'
 locale               TEXT NOT NULL DEFAULT 'de-AT'
 timezone             TEXT NOT NULL DEFAULT 'Europe/Vienna'
 sidebar_collapsed    INTEGER NOT NULL DEFAULT 0
+install_note_dismissed INTEGER NOT NULL DEFAULT 0
 default_dashboard_id TEXT
 updated_at           INTEGER NOT NULL
 ```

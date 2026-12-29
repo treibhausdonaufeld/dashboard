@@ -9,7 +9,8 @@ const schema = z
 		theme: z.enum(['system', 'light', 'dark']).optional(),
 		locale: z.enum(['de-AT', 'de-DE', 'en-GB']).optional(),
 		timezone: z.string().max(64).refine(isValidTimeZone, 'invalid time zone').optional(),
-		sidebarCollapsed: z.boolean().optional()
+		sidebarCollapsed: z.boolean().optional(),
+		installNoteDismissed: z.boolean().optional()
 	})
 	.strict();
 
@@ -21,6 +22,7 @@ export const PATCH = handler(async (event) => {
 		theme: prefs?.theme,
 		locale: prefs?.locale,
 		timezone: prefs?.timezone,
-		sidebarCollapsed: prefs?.sidebarCollapsed
+		sidebarCollapsed: prefs?.sidebarCollapsed,
+		installNoteDismissed: prefs?.installNoteDismissed
 	});
 });
