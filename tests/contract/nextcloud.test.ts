@@ -6,6 +6,8 @@ vi.mock('#lib/server/auth/credentials.ts', async (importOriginal) => ({
 }));
 
 import { setFetcherForTests } from '#lib/server/integrations/http.ts';
+import { parseMultistatus } from '#lib/server/integrations/nextcloud/dav.ts';
+import { WidgetError } from '#lib/server/widgets/errors.ts';
 import { getWidgetData, getWidgetOptions } from '#lib/server/widgets/service.ts';
 import { testConfig, testDb } from '../helpers.ts';
 
@@ -23,7 +25,7 @@ const ok = (href: string, props: string) =>
 const ics = (uid: string, start: string, summary: string) =>
 	`BEGIN:VCALENDAR&#13;\nVERSION:2.0&#13;\nPRODID:-//test&#13;\nBEGIN:VEVENT&#13;\nUID:${uid}&#13;\nDTSTART:${start}&#13;\nDTEND:${start.replace(/T(\d\d)/, (_m, h) => `T${String(Number(h) + 1).padStart(2, '0')}`)}&#13;\nSUMMARY:${summary}&#13;\nLOCATION:Gemeinschaftsraum&#13;\nEND:VEVENT&#13;\nEND:VCALENDAR`;
 
-function fakeNextcloud() {
+function fakeNextcloud(options: { emptyCollection?: string } = {}) {
 	const calls: string[] = [];
 	const fetcher = vi.fn(async (input: URL | string, init?: RequestInit) => {
 		const url = new URL(String(input));
@@ -32,6 +34,7 @@ function fakeNextcloud() {
 		calls.push(`${method} ${url.pathname}`);
 		if (auth !== 'Bearer nc-token') return new Response('', { status: 401 });
 		const body = String(init?.body ?? '');
+		if (method === 'REPORT' && url.pathname === options.emptyCollection) return ms('');
 		if (method === 'PROPFIND' && url.pathname === '/remote.php/dav/')
 			return ms(
 				ok(
@@ -91,7 +94,13 @@ function fakeNextcloud() {
 				ok(
 					'/remote.php/dav/addressbooks/users/anna/contacts/',
 					'<d:resourcetype><d:collection/><card:addressbook/></d:resourcetype><d:displayname>Kontakte</d:displayname>'
-				)
+				) +
+					(options.emptyCollection?.includes('/addressbooks/')
+						? ok(
+								options.emptyCollection,
+								'<d:resourcetype><d:collection/><card:addressbook/></d:resourcetype><d:displayname>Leer</d:displayname>'
+							)
+						: '')
 			);
 		if (method === 'REPORT' && url.pathname === '/remote.php/dav/addressbooks/users/anna/contacts/')
 			return ms(
@@ -114,6 +123,30 @@ const now = Date.parse('2026-12-17T10:00:00Z');
 
 describe('nextcloud widgets through the service (fake Nextcloud)', () => {
 	beforeEach(() => testConfig());
+
+	it.each([
+		['nextcloud-calendar', '/calendars/anna/haus/', 'Plenum'],
+		['nextcloud-birthdays', '/addressbooks/users/anna/empty/', 'Ben Beispiel']
+	])('%s: a collection without matches does not break the others', async (type, empty, first) => {
+		fakeNextcloud({ emptyCollection: `/remote.php/dav${empty}` });
+		const ctx = {
+			db: testDb(),
+			userId: `u-empty-${type}`,
+			sessionId: 's1',
+			timezone: 'Europe/Vienna',
+			requestId: 'r',
+			now
+		};
+		const result = await getWidgetData(ctx, { type, settingsJson: '{}' });
+		expect(result.error).toBeNull();
+		const [item] = (result.data as { items: { title?: string; name?: string }[] }).items;
+		expect(item?.title ?? item?.name).toBe(first);
+	});
+
+	it('still rejects responses that are not a multistatus', () => {
+		expect(parseMultistatus('<d:multistatus xmlns:d="DAV:"/>')).toEqual([]);
+		expect(() => parseMultistatus('<html><body>Login</body></html>')).toThrow(WidgetError);
+	});
 
 	it('lists only event calendars as options', async () => {
 		fakeNextcloud();

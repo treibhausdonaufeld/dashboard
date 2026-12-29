@@ -31,9 +31,11 @@ export function parseMultistatus(xml: string): DavResponse[] {
 	} catch {
 		throw new WidgetError('UPSTREAM_INVALID_RESPONSE', 'xml');
 	}
-	const multistatus = doc.multistatus as { response?: Record<string, unknown>[] } | undefined;
-	if (!multistatus) throw new WidgetError('UPSTREAM_INVALID_RESPONSE', 'no multistatus');
-	return (multistatus.response ?? []).map((response) => {
+	if (doc.multistatus === undefined)
+		throw new WidgetError('UPSTREAM_INVALID_RESPONSE', 'no multistatus');
+	// Without matches (e.g. no events in range) the element is empty and parses as ''.
+	const multistatus = doc.multistatus as { response?: Record<string, unknown>[] } | '';
+	return ((multistatus && multistatus.response) || []).map((response) => {
 		const props: Record<string, unknown> = {};
 		for (const propstat of (response.propstat as Record<string, unknown>[] | undefined) ?? []) {
 			const status = String(propstat.status ?? '');
