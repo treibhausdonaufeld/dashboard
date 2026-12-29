@@ -3,6 +3,7 @@ import { getDashboardView, getCurrentDashboardId } from '#lib/server/db/reposito
 import { toolsForUser } from '#lib/server/db/repositories/tools.ts';
 import { getPreferences } from '#lib/server/db/repositories/users.ts';
 import { handler, ok, requireUser } from '#lib/server/api.ts';
+import { visibleDashboard } from '#lib/server/widgets/access.ts';
 import { catalog } from '#lib/server/widgets/catalog.ts';
 
 export const GET = handler((event) => {
@@ -20,8 +21,11 @@ export const GET = handler((event) => {
 			usePersonalDashboard: prefs?.usePersonalDashboard ?? false
 		},
 		csrfToken: session.csrfToken,
-		dashboard: getDashboardView(db, user.id, getCurrentDashboardId(db, user.id)),
+		dashboard: visibleDashboard(
+			getDashboardView(db, user.id, getCurrentDashboardId(db, user.id)),
+			user.groups
+		),
 		tools: toolsForUser(db, user.id, user.groups),
-		widgetCatalog: catalog()
+		widgetCatalog: catalog(user.groups)
 	});
 });

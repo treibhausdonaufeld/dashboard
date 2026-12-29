@@ -236,3 +236,47 @@ test('locale and timezone can be changed from the user menu', async ({ page }) =
 	await page.getByLabel(/Benutzermenü/).click();
 	await expect(page.getByLabel('Zeitzone')).toHaveValue('UTC');
 });
+
+test('the mail widget only exists for members of the mail group', async ({ page }) => {
+	const mail = page.getByRole('region', { name: 'Neueste E-Mails' });
+	const option = page
+		.getByRole('dialog', { name: 'Widget hinzufügen' })
+		.getByRole('button', { name: /E-Mails/ });
+	const openAddDialog = async () => {
+		await switchTo(page, 'Mein Dashboard');
+		await page.getByRole('button', { name: 'Dashboard bearbeiten' }).click();
+		await page.getByRole('button', { name: 'Widget hinzufügen' }).first().click();
+		await expect(page.getByRole('dialog', { name: 'Widget hinzufügen' })).toBeVisible();
+	};
+
+	await login(page, 'Mitglieder,Mail');
+	await expect(mail).toBeVisible();
+	const id = await page.evaluate(async () => {
+		const { dashboard } = await (await fetch('/api/v1/bootstrap')).json();
+		return dashboard.widgets.find((w: { type: string }) => w.type === 'nextcloud-mail').id;
+	});
+	await openAddDialog();
+	await expect(option).toBeVisible();
+
+	await login(page, 'Mitglieder');
+	await expect(page.getByRole('region', { name: 'Neueste Beschlüsse' })).toBeVisible();
+	await expect(mail).toHaveCount(0);
+	const result = await page.evaluate(async (widgetId) => {
+		const { csrfToken, dashboard, widgetCatalog } = await (await fetch('/api/v1/bootstrap')).json();
+		const types = [...dashboard.widgets, ...widgetCatalog].map((w: { type: string }) => w.type);
+		const status = async (url: string, init?: RequestInit) => (await fetch(url, init)).status;
+		return {
+			listed: types.includes('nextcloud-mail'),
+			data: await status(`/api/v1/widgets/${widgetId}/data`),
+			options: await status(`/api/v1/widgets/${widgetId}/options?kind=accounts`),
+			add: await status(`/api/v1/dashboards/${dashboard.id}/widgets`, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json', 'x-csrf-token': csrfToken },
+				body: '{"type":"nextcloud-mail"}'
+			})
+		};
+	}, id);
+	expect(result).toEqual({ listed: false, data: 404, options: 404, add: 403 });
+	await openAddDialog();
+	await expect(option).toHaveCount(0);
+});

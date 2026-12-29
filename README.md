@@ -53,6 +53,8 @@ next page load. For everybody else the server refuses changes to it.
 
 - Widgets always load with the viewer's own account, so personal widgets
   (mail, issues, polls) show each member their own data.
+- The mail widget only exists for members of `MAIL_WIDGET_GROUPS` (default
+  `Mail`, comma-separated, empty = everyone).
 - Calendars and address books an admin selects are matched to each member's
   view of the same Nextcloud share. Members without access see a note.
   Mail accounts and folders cannot be preselected.

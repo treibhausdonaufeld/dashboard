@@ -28,9 +28,16 @@
 	let {
 		initial,
 		fmt,
+		widgetTypes,
 		maxWidgets,
 		canEdit
-	}: { initial: DashboardView; fmt: Fmt; maxWidgets: number; canEdit: boolean } = $props();
+	}: {
+		initial: DashboardView;
+		fmt: Fmt;
+		widgetTypes: WidgetType[];
+		maxWidgets: number;
+		canEdit: boolean;
+	} = $props();
 
 	// svelte-ignore state_referenced_locally
 	let dashboard: DashboardView = $state(structuredClone(initial));
@@ -338,6 +345,7 @@
 <AddWidgetDialog
 	bind:this={addDialog}
 	onAdd={addWidget}
+	types={widgetTypes}
 	full={dashboard.widgets.length >= maxWidgets}
 />
 

@@ -1,8 +1,12 @@
 <script lang="ts">
 	import Icon from '#lib/components/ui/Icon.svelte';
-	import { WIDGETS, WIDGET_TYPES, type WidgetType } from '#lib/widgets/meta.ts';
+	import { WIDGETS, type WidgetType } from '#lib/widgets/meta.ts';
 
-	let { onAdd, full }: { onAdd: (type: WidgetType) => Promise<void>; full: boolean } = $props();
+	let {
+		onAdd,
+		types,
+		full
+	}: { onAdd: (type: WidgetType) => Promise<void>; types: WidgetType[]; full: boolean } = $props();
 	let dialog: HTMLDialogElement | undefined = $state();
 	let adding = $state<WidgetType | null>(null);
 
@@ -32,7 +36,7 @@
 		<p class="note">Das Dashboard hat die maximale Anzahl an Widgets erreicht.</p>
 	{/if}
 	<ul>
-		{#each WIDGET_TYPES as type (type)}
+		{#each types as type (type)}
 			{@const meta = WIDGETS[type]}
 			<li>
 				<button

@@ -15,6 +15,7 @@
 	<Dashboard
 		initial={data.dashboard}
 		{fmt}
+		widgetTypes={data.widgetTypes}
 		maxWidgets={data.maxWidgets}
 		canEdit={!data.dashboard.shared || data.user.isAdmin}
 	/>

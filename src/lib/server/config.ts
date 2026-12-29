@@ -71,6 +71,9 @@ const schema = z
 		BOT_PUBLIC_URL: httpsUrl('https://log.treibhausdonaufeld.at'),
 		BOT_API_TOKEN: z.string().default(''),
 
+		/** Groups that get the mail widget; empty = everyone. */
+		MAIL_WIDGET_GROUPS: z.string().default('Mail'),
+
 		EMBED_ALLOWED_ANCESTORS: z.string().default('https://wir.treibhausdonaufeld.at'),
 		UPSTREAM_TIMEOUT_MS: z.coerce.number().int().min(500).max(30000).default(5000),
 		METRICS_TOKEN: z.string().default(''),
@@ -116,6 +119,7 @@ const schema = z
 				publicUrl: env.BOT_PUBLIC_URL,
 				apiToken: env.BOT_API_TOKEN
 			},
+			mailWidgetGroups: list(env.MAIL_WIDGET_GROUPS),
 			embedAncestors: list(env.EMBED_ALLOWED_ANCESTORS).filter((value) =>
 				/^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(value)
 			),

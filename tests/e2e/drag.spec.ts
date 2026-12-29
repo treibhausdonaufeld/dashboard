@@ -12,7 +12,7 @@ async function startEditing(page: Page) {
 
 /** Opens the personal dashboard in edit mode. */
 async function edit(page: Page) {
-	await page.goto(`/auth/dev-login?user=drag${Date.now()}${counter++}`);
+	await page.goto(`/auth/dev-login?user=drag${Date.now()}${counter++}&groups=Mitglieder,Mail`);
 	await page.getByLabel(/Benutzermenü/).click();
 	await page.getByRole('radio', { name: /^Mein Dashboard/ }).check();
 	await expect(page.getByRole('heading', { name: 'Mein Dashboard', level: 1 })).toBeVisible();
