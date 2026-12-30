@@ -20,6 +20,7 @@ Contents:
 11. [Removed users and group changes](#11-removed-users-and-group-changes)
 12. [Upstream API version changes](#12-upstream-api-changes)
 13. [Nextcloud External Sites embedding](#13-nextcloud-embedding)
+14. [Matrix channels](#14-matrix-channels)
 
 ---
 
@@ -147,6 +148,7 @@ the Meldesystem admin, not in the dashboard.
 | `OIDC_CLIENT_SECRET`     | none for users                                                         | Create new secret in Authentik → update env → redeploy                                   |
 | `SESSION_ENCRYPTION_KEY` | **all users are logged out** (stored refresh tokens become unreadable) | Generate with `openssl rand -base64 32`, update env, redeploy. Users simply log in again |
 | `BOT_API_TOKEN`          | see §3                                                                 |                                                                                          |
+| `MATRIX_ACCESS_TOKEN`    | see §14                                                                |                                                                                          |
 | `METRICS_TOKEN`          | scraper must be updated                                                |                                                                                          |
 
 Store `SESSION_ENCRYPTION_KEY` in the secret store and back it up
@@ -222,6 +224,9 @@ docker logs dashboard 2>&1 | grep '<request id>'
 | `UPSTREAM_TIMEOUT` / `UNAVAILABLE` | source slow or down                                       | check that service; dashboard serves cached data marked as stale |
 | `UPSTREAM_INVALID_RESPONSE`        | response failed schema validation                         | upstream contract changed (§12)                                  |
 | `NOT_CONFIGURED`                   | missing env (e.g. token target) or broken widget settings | env vars / reconfigure widget                                    |
+| `SERVICE_ACCOUNT_REJECTED`         | Matrix rejected the central account's token               | issue a new token (§14)                                          |
+| `ROOM_NOT_JOINED`                  | the central account is not in the channel                 | join it (§14) or choose another channel                          |
+| `ROOM_ENCRYPTED`                   | the channel is end-to-end encrypted                       | choose an unencrypted channel (§14)                              |
 
 `oidc.*` log entries cover login problems (`oidc.callback_failed`,
 `oidc.group_denied`, `oidc.discovery_failed`). With `METRICS_TOKEN` set,
@@ -284,3 +289,42 @@ Troubleshooting:
 - Blank iframe → check the browser console for a `frame-ancestors` error and `EMBED_ALLOWED_ANCESTORS`.
 - Login loop in Safari → third-party/partitioned storage: use "Dashboard in neuem Tab öffnen" and report the browser version.
 - The service worker is not registered inside the iframe by design.
+
+## 14. Matrix channels
+
+The "Matrix-Kanal" widget reads channels with one central Matrix account.
+
+> Every dashboard user can see every named, unencrypted channel this account
+> has joined. Only let it join channels that all members may read.
+
+Setup:
+
+1. Create a dedicated Matrix account, e.g. `dashboard`. Do not use a person's
+   account and do not make it a server admin.
+2. Issue an access token for it. With Matrix Authentication Service:
+   `mas-cli manage issue-compatibility-token dashboard`.
+3. Let the account join `#wichtigstes:treibhausdonaufeld.at` and any other
+   channel to offer. The dashboard never joins channels itself and does not
+   accept invitations.
+4. Set `MATRIX_ACCESS_TOKEN` and, if they differ from the defaults,
+   `MATRIX_HOMESERVER_URL` (client API) and `MATRIX_PUBLIC_URL` (Element, for
+   links). Redeploy.
+
+The shared dashboard gets the widget once, at the bottom, on the first start
+with this version; it stays hidden until the token is set. Admins can move or
+remove it. Personal dashboards that were already changed are left alone; their
+owners add it themselves.
+
+Notes:
+
+- End-to-end encrypted channels cannot be shown, and encryption cannot be
+  turned off again for a channel.
+- With the history visibility "members only (since they joined)", the widget
+  only shows messages sent after the account joined.
+- The channel list is cached for 10 minutes. Restart the dashboard to see a
+  newly joined channel, or to stop offering one that was left, right away.
+- Thread replies and deleted messages are not shown; edited messages show
+  their latest text.
+
+Rotation: issue a new token, update `MATRIX_ACCESS_TOKEN`, redeploy, then end
+the old session of the account.

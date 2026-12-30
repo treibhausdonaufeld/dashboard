@@ -27,7 +27,8 @@ export const WIDGET_TYPES = [
 	'bot-protocols',
 	'meldesystem-issues',
 	'nextcloud-mail',
-	'nextcloud-polls'
+	'nextcloud-polls',
+	'matrix-messages'
 ] as const;
 export type WidgetType = (typeof WIDGET_TYPES)[number];
 
@@ -35,7 +36,8 @@ export function isWidgetType(value: string): value is WidgetType {
 	return (WIDGET_TYPES as readonly string[]).includes(value);
 }
 
-export type OptionsKind = 'calendars' | 'addressbooks' | 'accounts' | 'mailboxes' | 'groups';
+export type OptionsKind =
+	'calendars' | 'addressbooks' | 'accounts' | 'mailboxes' | 'groups' | 'rooms';
 
 export type FieldDescriptor =
 	| {
@@ -63,7 +65,10 @@ export type FieldDescriptor =
 			kind: 'sourceSingle';
 			label: string;
 			optionsKind: OptionsKind;
-			allLabel: string;
+			/** Missing when exactly one source has to be chosen. */
+			allLabel?: string;
+			/** The widget title follows the choice until the user enters their own. */
+			namesWidget?: boolean;
 	  };
 
 export interface SizeConstraint {
@@ -81,7 +86,7 @@ export interface WidgetMeta {
 	description: string;
 	icon: string;
 	defaultTitle: string;
-	source: 'nextcloud' | 'bot' | 'meldesystem';
+	source: 'nextcloud' | 'bot' | 'meldesystem' | 'matrix';
 	sourceLabel: string;
 	sizes: Record<Breakpoint, SizeConstraint>;
 	minRefreshSeconds: number;
@@ -304,6 +309,29 @@ export const WIDGETS: Record<WidgetType, WidgetMeta> = {
 			},
 			refresh(60)
 		]
+	},
+	'matrix-messages': {
+		type: 'matrix-messages',
+		name: 'Matrix-Kanal',
+		description:
+			'Die neueste Nachricht aus einem Chat-Kanal. Für mehrere Kanäle mehrmals hinzufügen.',
+		icon: 'message-circle',
+		defaultTitle: 'Wichtigstes',
+		source: 'matrix',
+		sourceLabel: 'Matrix-Chat',
+		sizes: standardSizes(4, 5),
+		minRefreshSeconds: 60,
+		fields: [
+			{
+				key: 'room',
+				kind: 'sourceSingle',
+				label: 'Kanal',
+				optionsKind: 'rooms',
+				namesWidget: true
+			},
+			count(),
+			refresh(60)
+		]
 	}
 };
 
@@ -385,6 +413,14 @@ export interface PollItem {
 	expire: string | null;
 	url: string;
 }
+export interface MatrixMessageItem {
+	id: string;
+	sender: string;
+	text: string;
+	sentAt: string;
+	edited: boolean;
+	url: string;
+}
 
 export interface WidgetDataMap {
 	'nextcloud-calendar': { items: CalendarEvent[]; invalidSelections: string[] };
@@ -394,6 +430,7 @@ export interface WidgetDataMap {
 	'meldesystem-issues': { items: IssueItem[] };
 	'nextcloud-mail': { items: MailItem[]; invalidSelections: string[] };
 	'nextcloud-polls': { items: PollItem[] };
+	'matrix-messages': { items: MatrixMessageItem[] };
 }
 
 export interface WidgetDataResponse<T extends WidgetType = WidgetType> {

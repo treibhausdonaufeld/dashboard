@@ -16,7 +16,10 @@ import {
 	findSession,
 	sessionGroups
 } from '#lib/server/db/repositories/sessions.ts';
-import { alignExistingDashboards } from '#lib/server/db/repositories/dashboards.ts';
+import {
+	addMatrixToSharedDashboard,
+	alignExistingDashboards
+} from '#lib/server/db/repositories/dashboards.ts';
 import { loadCatalog, syncCatalog } from '#lib/server/db/repositories/tools.ts';
 import { log } from '#lib/server/log.ts';
 import { recordRequest } from '#lib/server/metrics.ts';
@@ -28,6 +31,7 @@ export const init: ServerInit = () => {
 	const db = initDatabase(config.databasePath);
 	const aligned = alignExistingDashboards(db);
 	if (aligned) log.info('dashboards.order_aligned', { dashboards: aligned });
+	if (addMatrixToSharedDashboard(db)) log.info('dashboards.matrix_added');
 	syncCatalog(db, loadCatalog(config.toolsConfigPath, config.mailWidgetGroups));
 	const cleanup = () => {
 		try {

@@ -1,6 +1,6 @@
 /**
- * Minimal fake nextcloud-bot for local runs and Playwright: serves the
- * dashboard API shapes from fixtures. Not used in production.
+ * Minimal fake nextcloud-bot and Matrix homeserver for local runs and
+ * Playwright: serves their API shapes from fixtures. Not used in production.
  */
 import { createServer } from 'node:http';
 
@@ -63,6 +63,57 @@ const protocols = [
 	}
 ];
 
+/** @type {Record<string, { alias: string, name: string, messages: string[] }>} */
+const rooms = {
+	'!wichtigstes:mock': {
+		alias: '#wichtigstes:treibhausdonaufeld.at',
+		name: 'Wichtigstes',
+		messages: [
+			'Am Samstag um 10 Uhr ist Hausputz.\nBitte Handschuhe mitbringen!',
+			'Das Wasser wird am Dienstag von 9 bis 11 Uhr abgedreht.'
+		]
+	},
+	'!garten:mock': {
+		alias: '#garten:treibhausdonaufeld.at',
+		name: 'Garten',
+		messages: ['Die Hochbeete sind frei.']
+	}
+};
+
+/** @param {URL} url */
+function matrix(url) {
+	if (url.pathname.endsWith('/sync'))
+		return {
+			rooms: {
+				join: Object.fromEntries(
+					Object.entries(rooms).map(([id, { alias, name }]) => [
+						id,
+						{
+							state: {
+								events: [
+									{ type: 'm.room.name', state_key: '', content: { name } },
+									{ type: 'm.room.canonical_alias', state_key: '', content: { alias } }
+								]
+							}
+						}
+					])
+				)
+			}
+		};
+	const id = decodeURIComponent(/\/rooms\/([^/]+)\/messages$/.exec(url.pathname)?.[1] ?? '');
+	const sender = '@clara:mock';
+	return {
+		chunk: (rooms[id]?.messages ?? []).map((body, index) => ({
+			type: 'm.room.message',
+			event_id: `$${index}`,
+			sender,
+			origin_server_ts: now.getTime() - (index + 1) * 3600_000,
+			content: { msgtype: 'm.text', body }
+		})),
+		state: [{ type: 'm.room.member', state_key: sender, content: { displayname: 'Clara' } }]
+	};
+}
+
 createServer((req, res) => {
 	const url = new URL(req.url ?? '/', `http://localhost:${port}`);
 	if (req.headers.authorization !== `Bearer ${process.env.BOT_API_TOKEN ?? 'test-token'}`) {
@@ -72,6 +123,7 @@ createServer((req, res) => {
 	/** @param {unknown} body */
 	const send = (body) =>
 		res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(body));
+	if (url.pathname.startsWith('/_matrix/')) return send(matrix(url));
 	const base = { generated_at: now.toISOString(), source_synced_at: now.toISOString() };
 	const limit = Number(url.searchParams.get('limit') ?? 5);
 	if (url.pathname === '/api/v1/decisions')

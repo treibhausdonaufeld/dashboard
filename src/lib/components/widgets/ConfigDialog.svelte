@@ -90,6 +90,15 @@
 		values[field.key] = next.length ? next : 'all';
 	}
 
+	function choose(field: FieldDescriptor & { kind: 'sourceSingle' }, id: string) {
+		const items = options[field.optionsKind]?.items ?? [];
+		const name = (value: unknown) => items.find((i) => i.id === value)?.name;
+		const chosen = name(id);
+		const automatic = [meta?.defaultTitle, name(values[field.key])].includes(title.trim());
+		if (field.namesWidget && chosen && automatic) title = chosen.slice(0, 80);
+		values[field.key] = id;
+	}
+
 	async function submit(event: SubmitEvent) {
 		event.preventDefault();
 		if (!widget) return;
@@ -172,14 +181,14 @@
 							<span>{field.label}</span>
 							<select
 								value={values[field.key] as string}
-								onchange={(e) => (values[field.key] = e.currentTarget.value)}
+								onchange={(e) => choose(field, e.currentTarget.value)}
 								disabled={opt?.loading}
 							>
-								<option value="">{field.allLabel}</option>
-								{#if values[field.key] && !opt?.items.some((i) => i.name === values[field.key])}
+								{#if field.allLabel}<option value="">{field.allLabel}</option>{/if}
+								{#if values[field.key] && !opt?.items.some((i) => i.id === values[field.key])}
 									<option value={values[field.key] as string}>{values[field.key]}</option>
 								{/if}
-								{#each opt?.items ?? [] as item (item.id)}<option value={item.name}>
+								{#each opt?.items ?? [] as item (item.id)}<option value={item.id}>
 										{item.name}
 									</option>{/each}
 							</select>

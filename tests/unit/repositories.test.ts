@@ -6,6 +6,7 @@ import {
 	NotFoundError,
 	SHARED_OWNER_ID,
 	ValidationError,
+	addMatrixToSharedDashboard,
 	addWidget,
 	alignExistingDashboards,
 	deleteWidget,
@@ -48,6 +49,45 @@ describe('dashboard initialization', () => {
 		expect(view.widgets.map((w) => w.type)).toEqual(DEFAULT_WIDGETS);
 		for (const w of view.widgets)
 			expect(Object.keys(w.layouts).sort()).toEqual(['desktop', 'mobile', 'tablet']);
+	});
+});
+
+describe('matrix widget on the existing shared dashboard', () => {
+	const setup = () => {
+		const db = testDb();
+		const id = getSharedDashboardId(db);
+		const matrix = () =>
+			getDashboardView(db, SHARED_OWNER_ID, id).widgets.filter((w) => w.type === 'matrix-messages');
+		return { db, id, matrix };
+	};
+	const old = `UPDATE dashboards SET settings_json = '{"orderAligned":true}'`;
+
+	it('is added once, below the others, and stays removed', () => {
+		const { db, id, matrix } = setup();
+		expect(addMatrixToSharedDashboard(db)).toBe(false);
+		deleteWidget(db, SHARED_OWNER_ID, matrix()[0]!.id);
+		db.$client.exec(old);
+		expect(addMatrixToSharedDashboard(db)).toBe(true);
+		expect(matrix()).toHaveLength(1);
+		const others = getDashboardView(db, SHARED_OWNER_ID, id).widgets.filter(
+			(w) => w.type !== 'matrix-messages'
+		);
+		for (const { layouts } of others)
+			expect(matrix()[0]!.layouts.desktop.y).toBeGreaterThanOrEqual(
+				layouts.desktop.y + layouts.desktop.h
+			);
+		deleteWidget(db, SHARED_OWNER_ID, matrix()[0]!.id);
+		expect(addMatrixToSharedDashboard(db)).toBe(false);
+		expect(matrix()).toHaveLength(0);
+	});
+
+	it('is skipped when the dashboard is full', () => {
+		const { db, id, matrix } = setup();
+		while (getDashboardView(db, SHARED_OWNER_ID, id).widgets.length < 40)
+			addWidget(db, SHARED_OWNER_ID, id, { type: 'bot-decisions' });
+		db.$client.exec(old);
+		expect(addMatrixToSharedDashboard(db)).toBe(false);
+		expect(matrix()).toHaveLength(1);
 	});
 });
 

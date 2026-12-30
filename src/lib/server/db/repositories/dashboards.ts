@@ -61,6 +61,8 @@ export const SHARED_OWNER_ID = 'shared-dashboard';
 
 /** Marks dashboards whose small screens follow the big screen (see alignExistingDashboards). */
 const ORDER_ALIGNED = '{"orderAligned":true}';
+/** Also marks that the Matrix widget was added (see addMatrixToSharedDashboard). */
+const MATRIX_ADDED = '{"orderAligned":true,"matrixAdded":true}';
 
 /** Inserts a user's (or the shared) dashboard with the built-in widgets. */
 function insertDefaultDashboard(tx: Db, userId: string, name: string, now: number): string {
@@ -72,7 +74,7 @@ function insertDefaultDashboard(tx: Db, userId: string, name: string, now: numbe
 			name,
 			isDefault: true,
 			revision: 1,
-			settingsJson: ORDER_ALIGNED,
+			settingsJson: MATRIX_ADDED,
 			createdAt: now,
 			updatedAt: now
 		})
@@ -504,6 +506,26 @@ export function alignExistingDashboards(db: Db): number {
 			t.update(dashboards).set({ settingsJson: ORDER_ALIGNED }).where(eq(dashboards.id, id)).run();
 		}
 		return rows.length;
+	});
+}
+
+/**
+ * Once: the shared dashboard from before the Matrix widget existed gets it, at
+ * the bottom. Admins can move or remove it; it does not come back.
+ */
+export function addMatrixToSharedDashboard(db: Db): boolean {
+	return db.transaction((tx) => {
+		const t = tx as unknown as Db;
+		const shared = findDefaultDashboard(t, SHARED_OWNER_ID);
+		if (!shared || shared.settingsJson === MATRIX_ADDED) return false;
+		const existing = t.select().from(widgets).where(eq(widgets.dashboardId, shared.id)).all();
+		const add = existing.length < MAX_WIDGETS_PER_DASHBOARD;
+		if (add) addWidget(t, SHARED_OWNER_ID, shared.id, { type: 'matrix-messages' });
+		t.update(dashboards)
+			.set({ settingsJson: MATRIX_ADDED })
+			.where(eq(dashboards.id, shared.id))
+			.run();
+		return add;
 	});
 }
 

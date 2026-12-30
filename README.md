@@ -19,7 +19,8 @@ code + PKCE) and keeps an opaque, HttpOnly session cookie. The browser
 never sees an upstream token: the server stores the Authentik tokens
 encrypted (AES-256-GCM) in SQLite and exchanges them for short-lived,
 audience-bound tokens for Nextcloud and the Meldesystem. The nextcloud-bot
-dashboard API is read with a shared read-only service token. Dashboards,
+dashboard API is read with a shared read-only service token, Matrix channels
+with the token of a central account. Dashboards,
 widgets and layouts live in SQLite (`/data`), with Drizzle migrations
 applied at startup.
 
@@ -27,19 +28,21 @@ applied at startup.
 Browser ── /api/v1/* (session cookie + CSRF header) ──> SvelteKit BFF ──> Nextcloud (CalDAV/CardDAV/OCS)
                                                             │        ──> Meldesystem /api/v1/me/issues
                                                             │        ──> nextcloud-bot /api/v1/decisions|protocols
+                                                            │        ──> Matrix homeserver /_matrix/client/v3
                                                             └── SQLite (/data/dashboard.db)
 ```
 
 ## Widgets
 
-| Widget                 | Source                                                 | Auth to source       |
-| ---------------------- | ------------------------------------------------------ | -------------------- |
-| Kalender               | Nextcloud CalDAV                                       | exchanged user token |
-| Geburtstage            | Nextcloud CardDAV                                      | exchanged user token |
-| E-Mail (headers only)  | Nextcloud Mail OCS                                     | exchanged user token |
-| Umfragen               | Nextcloud Polls                                        | exchanged user token |
-| Meldungen              | Meldesystem `/api/v1/me/issues`                        | exchanged user token |
-| Beschlüsse, Protokolle | nextcloud-bot `/api/v1/decisions`, `/api/v1/protocols` | `BOT_API_TOKEN`      |
+| Widget                 | Source                                                 | Auth to source                          |
+| ---------------------- | ------------------------------------------------------ | --------------------------------------- |
+| Kalender               | Nextcloud CalDAV                                       | exchanged user token                    |
+| Geburtstage            | Nextcloud CardDAV                                      | exchanged user token                    |
+| E-Mail (headers only)  | Nextcloud Mail OCS                                     | exchanged user token                    |
+| Umfragen               | Nextcloud Polls                                        | exchanged user token                    |
+| Meldungen              | Meldesystem `/api/v1/me/issues`                        | exchanged user token                    |
+| Beschlüsse, Protokolle | nextcloud-bot `/api/v1/decisions`, `/api/v1/protocols` | `BOT_API_TOKEN`                         |
+| Matrix-Kanal           | Matrix client-server API                               | `MATRIX_ACCESS_TOKEN` (central account) |
 
 Each widget loads and fails on its own; a slow source never blocks the page.
 
@@ -57,6 +60,12 @@ next page load. For everybody else the server refuses changes to it.
   Reordering there rearranges tablet and phone the same way. Changes made on
   a tablet or phone only apply to that screen size, until the order on the
   big screen changes again.
+- The Matrix widget shows the newest message of a channel, by default
+  `#wichtigstes:treibhausdonaufeld.at`. Add it several times for several
+  channels; its title takes the channel's name and can be changed. Channels are
+  read with one central account, never the member's own: **everyone can see
+  every unencrypted channel that account has joined**. Without
+  `MATRIX_ACCESS_TOKEN` the widget does not exist. Setup: runbook §14.
 - The mail widget and the Webmail link only exist for members of
   `MAIL_WIDGET_GROUPS` (default `Mail`, comma-separated, empty = everyone).
 - Calendars and address books an admin selects are matched to each member's
@@ -85,7 +94,7 @@ Without Authentik, set `DEV_AUTH=true` in `.env` and open
 pnpm dev
 ```
 
-Optional fake nextcloud-bot for local data (port 3999, token `test-token`):
+Optional fake nextcloud-bot and Matrix homeserver for local data (port 3999, token `test-token`):
 
 ```bash
 node tests/e2e/mock-upstreams.mjs

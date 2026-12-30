@@ -19,6 +19,8 @@ const optionalUrl = z
 	.pipe(z.union([z.literal(''), z.url({ protocol: /^https?$/ })]))
 	.default('');
 
+const httpUrl = (fallback: string) => optionalUrl.transform((value) => value || fallback);
+
 const httpsUrl = (fallback: string) =>
 	z
 		.string()
@@ -71,6 +73,12 @@ const schema = z
 		BOT_PUBLIC_URL: httpsUrl('https://log.treibhausdonaufeld.at'),
 		BOT_API_TOKEN: z.string().default(''),
 
+		/** Client-server API of the homeserver; the public URL is the web client (Element). */
+		MATRIX_HOMESERVER_URL: httpUrl('https://m.treibhausdonaufeld.at'),
+		MATRIX_PUBLIC_URL: httpsUrl('https://matrix.treibhausdonaufeld.at'),
+		/** Token of the central read-only account; empty = no Matrix widget. */
+		MATRIX_ACCESS_TOKEN: z.string().trim().default(''),
+
 		/** Groups that get the mail widget and the Webmail link; empty = everyone. */
 		MAIL_WIDGET_GROUPS: z.string().default('Mail'),
 
@@ -118,6 +126,11 @@ const schema = z
 				internalUrl: env.BOT_INTERNAL_URL || env.BOT_PUBLIC_URL,
 				publicUrl: env.BOT_PUBLIC_URL,
 				apiToken: env.BOT_API_TOKEN
+			},
+			matrix: {
+				homeserverUrl: env.MATRIX_HOMESERVER_URL,
+				publicUrl: env.MATRIX_PUBLIC_URL,
+				accessToken: env.MATRIX_ACCESS_TOKEN
 			},
 			mailWidgetGroups: list(env.MAIL_WIDGET_GROUPS),
 			embedAncestors: list(env.EMBED_ALLOWED_ANCESTORS).filter((value) =>
