@@ -154,13 +154,14 @@ test('small screens show the widgets in the order of the big screen', async ({
 		'Neueste E-Mails',
 		'Offene Umfragen',
 		'Neueste Protokolle',
-		'Geburtstage'
+		'Geburtstage',
+		'Wichtigstes'
 	];
 	// Rows on the big screen after the drag, each from left to right.
 	const after = [
 		...['Neueste Beschlüsse', 'Nächste Termine', 'Neueste Protokolle'],
 		...['Neueste E-Mails', 'Meine offenen Meldungen'],
-		...['Geburtstage', 'Offene Umfragen']
+		...['Geburtstage', 'Offene Umfragen', 'Wichtigstes']
 	];
 
 	await edit(page);

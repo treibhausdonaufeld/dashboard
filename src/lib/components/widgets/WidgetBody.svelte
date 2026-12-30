@@ -5,6 +5,7 @@
 		DecisionItem,
 		IssueItem,
 		MailItem,
+		MatrixMessageItem,
 		PollItem,
 		ProtocolItem
 	} from '#lib/widgets/meta.ts';
@@ -177,6 +178,24 @@
 				</a>
 			</li>
 		{/each}
+	{:else if type === 'matrix-messages'}
+		{#each items as MatrixMessageItem[] as m (m.id)}
+			<li>
+				<a class="row" href={m.url} {...ext}>
+					<span class="body">
+						<span class="title">{m.sender}</span>
+						<span class="meta">
+							<time datetime={m.sentAt} title={formatFull(m.sentAt, fmt)}>
+								{relative(m.sentAt, fmt)}
+							</time>
+							{#if m.edited}
+								· bearbeitet{/if}
+						</span>
+						<span class="message">{m.text}</span>
+					</span>
+				</a>
+			</li>
+		{/each}
 	{/if}
 </ul>
 
@@ -238,6 +257,10 @@
 		line-clamp: 2;
 		-webkit-box-orient: vertical;
 		overflow: hidden;
+	}
+	.message {
+		white-space: pre-line;
+		overflow-wrap: anywhere;
 	}
 	.date-badge {
 		flex: none;

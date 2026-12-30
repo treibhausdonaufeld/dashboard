@@ -8,7 +8,10 @@ export type WidgetErrorCode =
 	| 'UPSTREAM_UNSUPPORTED'
 	| 'UPSTREAM_INVALID_RESPONSE'
 	| 'NOT_CONFIGURED'
-	| 'RATE_LIMITED';
+	| 'RATE_LIMITED'
+	| 'SERVICE_ACCOUNT_REJECTED'
+	| 'ROOM_NOT_JOINED'
+	| 'ROOM_ENCRYPTED';
 
 const STATUS: Record<WidgetErrorCode, WidgetStatus> = {
 	UPSTREAM_UNAVAILABLE: 'unavailable',
@@ -17,7 +20,10 @@ const STATUS: Record<WidgetErrorCode, WidgetStatus> = {
 	UPSTREAM_UNAUTHORIZED: 'unauthorized',
 	UPSTREAM_UNSUPPORTED: 'unsupported',
 	NOT_CONFIGURED: 'not_configured',
-	RATE_LIMITED: 'unavailable'
+	RATE_LIMITED: 'unavailable',
+	SERVICE_ACCOUNT_REJECTED: 'unavailable',
+	ROOM_NOT_JOINED: 'unavailable',
+	ROOM_ENCRYPTED: 'unavailable'
 };
 
 const MESSAGES: Record<WidgetErrorCode, string> = {
@@ -27,7 +33,11 @@ const MESSAGES: Record<WidgetErrorCode, string> = {
 	UPSTREAM_UNAUTHORIZED: 'Zugriff verweigert. Bitte neu anmelden.',
 	UPSTREAM_UNSUPPORTED: 'Die installierte Version der Quelle unterstützt dieses Widget nicht.',
 	NOT_CONFIGURED: 'Dieses Widget muss noch eingerichtet werden.',
-	RATE_LIMITED: 'Bitte kurz warten, bevor du erneut aktualisierst.'
+	RATE_LIMITED: 'Bitte kurz warten, bevor du erneut aktualisierst.',
+	SERVICE_ACCOUNT_REJECTED:
+		'Das Dashboard hat gerade keinen Zugang zu dieser Quelle. Bitte gib den Admins Bescheid.',
+	ROOM_NOT_JOINED: 'Das Dashboard hat keinen Zugang zu diesem Kanal.',
+	ROOM_ENCRYPTED: 'Dieser Kanal ist verschlüsselt und kann hier nicht angezeigt werden.'
 };
 
 export class WidgetError extends Error {

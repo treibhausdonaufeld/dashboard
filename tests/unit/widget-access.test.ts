@@ -7,6 +7,16 @@ import {
 import { getDashboardView } from '#lib/server/db/repositories/dashboards.ts';
 import { makeUser, testConfig, testDb } from '../helpers.ts';
 
+describe('matrix widget access', () => {
+	it('exists for everyone, but only with a token', () => {
+		testConfig();
+		expect(canUseWidget('matrix-messages', ['admin'])).toBe(false);
+		testConfig({ MATRIX_ACCESS_TOKEN: 'mx-token' });
+		expect(canUseWidget('matrix-messages', [])).toBe(true);
+		expect(availableWidgetTypes([])).toContain('matrix-messages');
+	});
+});
+
 describe('mail widget access', () => {
 	it('requires the group "Mail" by default and leaves other widgets alone', () => {
 		testConfig();
@@ -23,7 +33,9 @@ describe('mail widget access', () => {
 		const view = getDashboardView(db, user.id, dashboardId);
 		const mobile = (v: typeof view) =>
 			[...v.widgets].sort((a, b) => a.layouts.mobile.y - b.layouts.mobile.y).map((w) => w.type);
+		testConfig({ MATRIX_ACCESS_TOKEN: 'mx-token' });
 		expect(visibleDashboard(view, ['Mail'])).toEqual(view);
+		testConfig();
 		// Birthdays move up into the free spot on the left of the second row.
 		expect(mobile(visibleDashboard(view, []))).toEqual([
 			'nextcloud-calendar',

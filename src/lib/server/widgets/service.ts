@@ -17,6 +17,7 @@ import { TtlCache, stableKey } from '../cache/lru';
 import { getConfig } from '../config';
 import type { Db } from '../db/client';
 import { fetchDecisions, fetchGroups, fetchProtocols } from '../integrations/bot/client';
+import { fetchMessages, fetchRooms, roomUrl } from '../integrations/matrix/client';
 import { fetchIssues } from '../integrations/meldesystem/client';
 import { nextOccurrence, parseVCard } from '../integrations/nextcloud/birthdays';
 import { expandIcs, sortOccurrences } from '../integrations/nextcloud/calendar';
@@ -40,7 +41,7 @@ import { normalizePolls, unansweredPolls } from '../integrations/nextcloud/polls
 import { localDate } from '../integrations/time';
 import { log } from '../log';
 import { recordWidgetFetch } from '../metrics';
-import { WidgetError } from './errors';
+import { WidgetError, type WidgetErrorCode } from './errors';
 import { normalizeSettings, type WidgetSettings } from './schemas';
 
 export interface ServiceContext {
@@ -58,12 +59,22 @@ const FRESH_MS: Record<WidgetType, number> = {
 	'nextcloud-mail': 60_000,
 	'nextcloud-polls': 60_000,
 	'meldesystem-issues': 60_000,
+	'matrix-messages': 60_000,
 	'bot-decisions': 300_000,
 	'bot-protocols': 300_000,
 	'nextcloud-birthdays': 6 * 3600_000
 };
 const OPTIONS_FRESH_MS = 10 * 60_000;
 const FORCE_MIN_INTERVAL_MS = 15_000;
+/** Sources read with a shared service account: identical for every member. */
+const SHARED_SOURCES = new Set(['bot', 'matrix']);
+/** Access is gone, so what was cached before must not be shown any more. */
+const ACCESS_LOST = new Set<WidgetErrorCode>([
+	'UPSTREAM_UNAUTHORIZED',
+	'SERVICE_ACCOUNT_REJECTED',
+	'ROOM_NOT_JOINED',
+	'ROOM_ENCRYPTED'
+]);
 
 interface Payload {
 	data: WidgetDataMap[WidgetType];
@@ -383,10 +394,19 @@ async function load(
 			const r = await fetchProtocols(settings as WidgetSettings<'bot-protocols'>);
 			return { data: { items: r.items }, sourceFetchedAt: r.sourceFetchedAt };
 		}
+		case 'matrix-messages': {
+			const items = await fetchMessages(
+				settings as WidgetSettings<'matrix-messages'>,
+				await matrixRooms()
+			);
+			return { data: { items }, sourceFetchedAt: null };
+		}
 	}
 }
 
-export function sourceUrl(type: string): string {
+const matrixRooms = () => cachedOption('shared:matrix:rooms', fetchRooms);
+
+export function sourceUrl(type: string, settings: Record<string, unknown> = {}): string {
 	const config = getConfig();
 	switch (type) {
 		case 'nextcloud-calendar':
@@ -403,6 +423,8 @@ export function sourceUrl(type: string): string {
 			return `${config.bot.publicUrl}/logbook`;
 		case 'bot-protocols':
 			return `${config.bot.publicUrl}/protocols`;
+		case 'matrix-messages':
+			return typeof settings.room === 'string' ? roomUrl(settings.room) : config.matrix.publicUrl;
 		default:
 			return config.origin;
 	}
@@ -413,9 +435,8 @@ function cacheKey(
 	type: WidgetType,
 	settings: Record<string, unknown>
 ): string {
-	// Bot data is community-wide and identical for every member; everything else is private.
 	const relevant = { ...settings, refreshSeconds: undefined };
-	const scope = WIDGETS[type].source === 'bot' ? 'shared' : `u:${ctx.userId}`;
+	const scope = SHARED_SOURCES.has(WIDGETS[type].source) ? 'shared' : `u:${ctx.userId}`;
 	return `${scope}:${type}:${ctx.timezone}:${stableKey(relevant)}`;
 }
 
@@ -458,6 +479,7 @@ export async function getWidgetData(
 			}
 		};
 	}
+	base.sourceUrl = sourceUrl(type, settings);
 	const key = cacheKey(ctx, type, settings);
 	const cached = dataCache.get(key, now);
 	const forceAllowed = options.force && (!cached || now - cached.storedAt > FORCE_MIN_INTERVAL_MS);
@@ -514,7 +536,7 @@ export async function getWidgetData(
 			retryable: error.retryable,
 			requestId: ctx.requestId
 		};
-		if (error.code === 'UPSTREAM_UNAUTHORIZED') dataCache.delete(key);
+		if (ACCESS_LOST.has(error.code)) dataCache.delete(key);
 		// Serve stale data for transient failures only — never after an authorization failure.
 		if (cached && error.retryable) {
 			return {
@@ -552,7 +574,8 @@ export const OPTIONS_FOR: Record<WidgetType, OptionsKind[]> = {
 	'nextcloud-polls': [],
 	'meldesystem-issues': [],
 	'bot-decisions': ['groups'],
-	'bot-protocols': ['groups']
+	'bot-protocols': ['groups'],
+	'matrix-messages': ['rooms']
 };
 
 export async function getWidgetOptions(
@@ -563,6 +586,10 @@ export async function getWidgetOptions(
 	if (!OPTIONS_FOR[type].includes(kind))
 		throw new WidgetError('NOT_CONFIGURED', 'kind not valid for widget');
 	if (kind === 'groups') return cachedOption('shared:bot:groups', fetchGroups);
+	if (kind === 'rooms')
+		return (await matrixRooms())
+			.filter((room) => !room.encrypted)
+			.map(({ id, name }) => ({ id, name }));
 	const { nextcloud } = getConfig();
 	return withToken(nextcloudToken(ctx), async (token) => {
 		if (kind === 'calendars')

@@ -2,7 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 /**
  * E2E against the production build with DEV_AUTH (never enabled in
- * production) and a fake nextcloud-bot. PW_CHROMIUM lets CI containers
+ * production) and fake upstreams. PW_CHROMIUM lets CI containers
  * point at a preinstalled browser.
  */
 const port = 4173;
@@ -40,6 +40,8 @@ export default defineConfig({
 				DATABASE_PATH: 'test-results/e2e.db',
 				BOT_INTERNAL_URL: 'http://localhost:3999',
 				BOT_API_TOKEN: 'test-token',
+				MATRIX_HOMESERVER_URL: 'http://localhost:3999',
+				MATRIX_ACCESS_TOKEN: 'test-token',
 				UPSTREAM_TIMEOUT_MS: '1500',
 				LOG_LEVEL: 'warn'
 			}

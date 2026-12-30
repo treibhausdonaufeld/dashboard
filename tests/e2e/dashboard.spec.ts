@@ -283,3 +283,39 @@ test('the mail widget and Webmail only exist for members of the mail group', asy
 	await openAddDialog();
 	await expect(option).toHaveCount(0);
 });
+
+test('matrix widgets show the newest message of the channel chosen for each', async ({ page }) => {
+	await login(page);
+	const main = page.getByRole('region', { name: 'Wichtigstes', exact: true });
+	await expect(main).toContainText('Am Samstag um 10 Uhr ist Hausputz.');
+	await expect(main.getByRole('listitem')).toHaveCount(1);
+
+	await switchTo(page, 'Mein Dashboard');
+	await page.getByRole('button', { name: 'Dashboard bearbeiten' }).click();
+	await page.getByRole('button', { name: 'Widget hinzufügen' }).first().click();
+	await page
+		.getByRole('dialog', { name: 'Widget hinzufügen' })
+		.getByRole('button', { name: /^Matrix-Kanal/ })
+		.click();
+	await expect(main).toHaveCount(2);
+	await main.nth(1).getByRole('button', { name: 'Wichtigstes einstellen' }).click();
+	const dialog = page.getByRole('dialog');
+	const title = dialog.getByLabel('Titel');
+	const channel = dialog.getByLabel('Kanal');
+	// The title follows the channel until it is changed by hand.
+	await channel.selectOption('Garten');
+	await expect(title).toHaveValue('Garten');
+	await channel.selectOption('Wichtigstes');
+	await expect(title).toHaveValue('Wichtigstes');
+	await title.fill('Neues vom Beet');
+	await channel.selectOption('Garten');
+	await expect(title).toHaveValue('Neues vom Beet');
+	await dialog.getByRole('button', { name: 'Speichern' }).click();
+
+	await page.getByRole('button', { name: 'Fertig' }).click();
+	await page.reload();
+	await expect(page.getByRole('region', { name: 'Neues vom Beet' })).toContainText(
+		'Die Hochbeete sind frei.'
+	);
+	await expect(main).toContainText('Hausputz');
+});

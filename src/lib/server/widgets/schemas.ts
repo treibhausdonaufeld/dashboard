@@ -78,6 +78,18 @@ export const settingsSchemas = {
 		count: count(5),
 		sort: z.enum(['newest', 'closing']).default('newest'),
 		refreshSeconds: refresh('nextcloud-polls', 300)
+	}),
+	'matrix-messages': z.object({
+		version: z.literal(1).default(1),
+		/** Room alias or id. */
+		room: z
+			.string()
+			.trim()
+			.max(255)
+			.regex(/^[#!]\S+$/)
+			.default('#wichtigstes:treibhausdonaufeld.at'),
+		count: count(1),
+		refreshSeconds: refresh('matrix-messages', 300)
 	})
 } satisfies Record<WidgetType, z.ZodType>;
 

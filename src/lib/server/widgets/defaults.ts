@@ -16,7 +16,8 @@ export const DEFAULT_WIDGETS: WidgetType[] = [
 	'nextcloud-mail',
 	'nextcloud-polls',
 	'bot-protocols',
-	'nextcloud-birthdays'
+	'nextcloud-birthdays',
+	'matrix-messages'
 ];
 
 /** Packs widgets left-to-right, top-to-bottom for every breakpoint. */
