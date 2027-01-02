@@ -6,6 +6,7 @@
 import { XMLParser } from 'fast-xml-parser';
 import { upstream } from '../http';
 import { WidgetError } from '../../widgets/errors';
+import { withNextcloudSession } from './session';
 
 const parser = new XMLParser({
 	removeNSPrefix: true,
@@ -66,6 +67,8 @@ export function text(value: unknown): string | null {
 export interface DavContext {
 	baseUrl: string; // NEXTCLOUD_INTERNAL_URL
 	token: string;
+	/** Dashboard user the Nextcloud session belongs to. */
+	userId: string;
 }
 
 function absolute(ctx: DavContext, href: string): string {
@@ -83,17 +86,20 @@ export async function davRequest(
 	body: string,
 	depth: '0' | '1'
 ) {
-	const response = await upstream({
-		url: absolute(ctx, href),
-		method,
-		headers: {
-			authorization: `Bearer ${ctx.token}`,
-			'content-type': 'application/xml; charset=utf-8',
-			accept: 'application/xml',
-			depth
+	const response = await withNextcloudSession(
+		ctx,
+		{
+			url: absolute(ctx, href),
+			method,
+			headers: {
+				'content-type': 'application/xml; charset=utf-8',
+				accept: 'application/xml',
+				depth
+			},
+			body
 		},
-		body
-	});
+		upstream
+	);
 	return parseMultistatus(await response.text());
 }
 

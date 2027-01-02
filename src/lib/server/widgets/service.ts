@@ -166,7 +166,7 @@ async function collections(
 ): Promise<Collection[]> {
 	const base = getConfig().nextcloud.internalUrl;
 	return cachedOption(`u:${ctx.userId}:dav:${kind}`, async () => {
-		const dav: DavContext = { baseUrl: base, token };
+		const dav: DavContext = { baseUrl: base, token, userId: ctx.userId };
 		const homes = await discoverHomes(dav);
 		const home = kind === 'calendar' ? homes.calendarHome : homes.addressBookHome;
 		if (!home) return [];
@@ -199,7 +199,7 @@ async function calendarData(
 		if (s.calendars !== 'all' && chosen.length === 0)
 			throw new WidgetError('NOT_CONFIGURED', 'selected calendars gone');
 		const end = now + s.lookaheadDays * 86400_000;
-		const dav: DavContext = { baseUrl: nextcloud.internalUrl, token };
+		const dav: DavContext = { baseUrl: nextcloud.internalUrl, token, userId: ctx.userId };
 		const perCalendar = await mapLimit(chosen, 4, async (calendar) => {
 			const objects = await calendarObjects(dav, calendar.id, now, end);
 			return objects.flatMap((ics) =>
@@ -242,7 +242,7 @@ async function birthdaysData(
 		);
 		if (s.addressBooks !== 'all' && chosen.length === 0)
 			throw new WidgetError('NOT_CONFIGURED', 'selected address books gone');
-		const dav: DavContext = { baseUrl: nextcloud.internalUrl, token };
+		const dav: DavContext = { baseUrl: nextcloud.internalUrl, token, userId: ctx.userId };
 		const cards = await mapLimit(chosen, 3, async (book) =>
 			(await birthdayCards(dav, book.id)).map((card) => ({ card, book }))
 		);
@@ -288,7 +288,7 @@ async function mailData(
 ): Promise<Payload> {
 	const { nextcloud } = getConfig();
 	return withToken(nextcloudToken(ctx), async (token) => {
-		const ocs = { baseUrl: nextcloud.internalUrl, token };
+		const ocs = { baseUrl: nextcloud.internalUrl, token, userId: ctx.userId };
 		const accounts = await cachedOption(`u:${ctx.userId}:mail:accounts`, () => listAccounts(ocs));
 		if (accounts.length === 0)
 			return { data: { items: [], invalidSelections: [] }, sourceFetchedAt: null };
@@ -341,7 +341,7 @@ async function pollsData(
 ): Promise<Payload> {
 	const { nextcloud } = getConfig();
 	return withToken(nextcloudToken(ctx), async (token) => {
-		const ocs = { baseUrl: nextcloud.internalUrl, token };
+		const ocs = { baseUrl: nextcloud.internalUrl, token, userId: ctx.userId };
 		// Newer Polls versions serve the API via OCS; older ones only under index.php.
 		const raw = await ocsGet(ocs, '/ocs/v2.php/apps/polls/api/v1.0/polls').catch((error) => {
 			if (error instanceof WidgetError && error.code === 'UPSTREAM_UNSUPPORTED')
@@ -603,7 +603,7 @@ export async function getWidgetOptions(
 				id: c.id,
 				name: c.name
 			}));
-		const ocs = { baseUrl: nextcloud.internalUrl, token };
+		const ocs = { baseUrl: nextcloud.internalUrl, token, userId: ctx.userId };
 		const accounts = await cachedOption(`u:${ctx.userId}:mail:accounts`, () => listAccounts(ocs));
 		if (kind === 'accounts') return accounts.map((a) => ({ id: String(a.id), name: a.name }));
 		const boxes = await mapLimit(accounts, 3, async (a) =>

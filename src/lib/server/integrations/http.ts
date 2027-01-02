@@ -32,6 +32,8 @@ export interface UpstreamRequest {
 	headers?: Record<string, string>;
 	body?: string;
 	timeoutMs?: number;
+	/** Sees the headers of every response, including those that end in an error. */
+	onResponse?: (response: Response) => void;
 }
 
 export type Fetcher = typeof fetch;
@@ -55,6 +57,7 @@ export async function upstream(req: UpstreamRequest): Promise<Response> {
 			redirect: 'manual',
 			signal: AbortSignal.timeout(req.timeoutMs ?? getConfig().upstreamTimeoutMs)
 		});
+		req.onResponse?.(response);
 		if (response.ok || response.status === 207) return response;
 		await response.body?.cancel().catch(() => undefined);
 		if (response.status === 401 || response.status === 403)

@@ -114,6 +114,13 @@ the browser) and are re-minted when they expire.
 - The dashboard uses only: CalDAV/CardDAV under `/remote.php/dav`, the
   Mail OCS API (envelopes only — subjects, senders, dates; never bodies),
   and the Polls API. It never uses Nextcloud admin credentials.
+- In _Settings → Security → Devices & sessions_ each member sees the
+  dashboard as one entry, "Treibhaus Dashboard". Nextcloud creates an entry
+  for every bearer login, so the dashboard keeps one Nextcloud session per
+  user (in memory) and reuses it. A dashboard restart starts a new entry;
+  Nextcloud removes the unused one after `remember_login_cookie_lifetime`
+  (15 days by default). Revoking the entry is harmless: the next refresh
+  logs in again.
 - Keep Mail and Polls updated; their API versions are what Phase 0 recorded.
 
 ## 3. nextcloud-bot service token
